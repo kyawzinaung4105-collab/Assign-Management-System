@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { supabase } from '@/lib/supabase';
+import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 import type { Employee, TaskType, LeaveEntry, PublicHoliday, DailyAssignment, DailyCallPlan } from '@/types';
 import { toDateStr, addDays } from '@/utils/dateUtils';
 
@@ -32,6 +32,11 @@ export function useScheduleData(rangeStart: Date, rangeEnd: Date): ScheduleData 
   const fetchAll = useCallback(async () => {
     setLoading(true);
     setError(null);
+    if (!isSupabaseConfigured) {
+      setError('Supabase is not configured. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to the Vercel project, then redeploy.');
+      setLoading(false);
+      return;
+    }
     try {
       const [empRes, taskRes, leaveRes, holRes, assignRes, callPlanRes] = await Promise.all([
         supabase.from('employees').select('*').order('sort_order'),

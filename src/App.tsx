@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Users, Tag, CalendarX, Calendar, LayoutGrid, Settings2, PanelLeft, Clock3, CircleHelp, FileBarChart2, type LucideIcon } from 'lucide-react';
+import { isSupabaseConfigured } from '@/lib/supabase';
 import { useScheduleData } from '@/hooks/useScheduleData';
 import { getWeekStart, addDays } from '@/utils/dateUtils';
 import ScheduleGrid from '@/components/ScheduleGrid';
@@ -28,6 +29,27 @@ export default function App() {
     useScheduleData(rangeStart, rangeEnd);
 
   const activeNav = NAV_ITEMS.find(item => item.key === tab) ?? NAV_ITEMS[0];
+
+  if (!isSupabaseConfigured) {
+    return (
+      <main className="min-h-screen bg-[#f4f2ed] px-4 py-12 text-[#20252b]">
+        <section className="mx-auto max-w-2xl rounded-2xl border border-[#e5ded4] bg-[#fffdfa] p-6 shadow-sm sm:p-9">
+          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#e56f61]">Setup required</p>
+          <h1 className="mt-2 text-2xl font-semibold tracking-tight">Connect the Supabase database</h1>
+          <p className="mt-3 text-sm leading-6 text-[#62696e]">
+            The site is deployed, but its database connection is not configured. Add these two values in the Vercel project’s Environment Variables for Production (and Preview if needed), then redeploy:
+          </p>
+          <ul className="mt-4 space-y-2 font-mono text-sm text-[#343b40]">
+            <li>VITE_SUPABASE_URL</li>
+            <li>VITE_SUPABASE_ANON_KEY</li>
+          </ul>
+          <p className="mt-5 text-xs leading-5 text-[#8b8d8c]">
+            Also apply the SQL migrations in <code>supabase/migrations</code> to the matching Supabase project. Setup details are in the repository README.
+          </p>
+        </section>
+      </main>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#f4f2ed] text-[#20252b]">
