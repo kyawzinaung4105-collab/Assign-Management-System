@@ -1,0 +1,68 @@
+import { useState, useEffect, useCallback } from 'react';
+import { supabase } from '@/lib/supabase';
+import type { Employee, TaskType, LeaveEntry, PublicHoliday, DailyAssignment, DailyCallPlan } from '@/types';
+import { toDateStr, addDays } from '@/utils/dateUtils';
+
+export interface ScheduleData {
+  employees: Employee[];
+  taskTypes: TaskType[];
+  leaveEntries: LeaveEntry[];
+  holidays: PublicHoliday[];
+  assignments: DailyAssignment[];
+  callPlans: DailyCallPlan[];
+  loading: boolean;
+  error: string | null;
+  refetch: () => Promise<void>;
+}
+
+export function useScheduleData(rangeStart: Date, rangeEnd: Date): ScheduleData {
+  const [employees, setEmployees] = useState<Employee[]>([]);
+  const [taskTypes, setTaskTypes] = useState<TaskType[]>([]);
+  const [leaveEntries, setLeaveEntries] = useState<LeaveEntry[]>([]);
+  const [holidays, setHolidays] = useState<PublicHoliday[]>([]);
+  const [assignments, setAssignments] = useState<DailyAssignment[]>([]);
+  const [callPlans, setCallPlans] = useState<DailyCallPlan[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const historyStart = toDateStr(addDays(rangeStart, -180));
+  const startStr = toDateStr(rangeStart);
+  const endStr = toDateStr(rangeEnd);
+
+  const fetchAll = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const [empRes, taskRes, leaveRes, holRes, assignRes, callPlanRes] = await Promise.all([
+        supabase.from('employees').select('*').order('sort_order'),
+        supabase.from('task_types').select('*').order('sort_order'),
+        supabase.from('leave_entries').select('*').gte('date', startStr).lte('date', endStr),
+        supabase.from('public_holidays').select('*').order('date'),
+        supabase.from('daily_assignments').select('*').gte('date', historyStart).lte('date', endStr),
+        supabase.from('daily_call_plans').select('*').gte('date', startStr).lte('date', endStr),
+      ]);
+
+      if (empRes.error) throw empRes.error;
+      if (taskRes.error) throw taskRes.error;
+      if (leaveRes.error) throw leaveRes.error;
+      if (holRes.error) throw holRes.error;
+      if (assignRes.error) throw assignRes.error;
+      if (callPlanRes.error) throw callPlanRes.error;
+
+      setEmployees(empRes.data ?? []);
+      setTaskTypes(taskRes.data ?? []);
+      setLeaveEntries(leaveRes.data ?? []);
+      setHolidays(holRes.data ?? []);
+      setAssignments(assignRes.data ?? []);
+      setCallPlans(callPlanRes.data ?? []);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Failed to load data');
+    } finally {
+      setLoading(false);
+    }
+  }, [startStr, endStr, historyStart]);
+
+  useEffect(() => { fetchAll(); }, [fetchAll]);
+
+  return { employees, taskTypes, leaveEntries, holidays, assignments, callPlans, loading, error, refetch: fetchAll };
+}

@@ -1,0 +1,74 @@
+import { useState } from 'react';
+import { X, Calendar } from 'lucide-react';
+import { supabase } from '@/lib/supabase';
+import type { Employee } from '@/types';
+
+interface Props {
+  employees: Employee[];
+  onClose: () => void;
+  onSaved: () => void;
+}
+
+export default function AddLeaveModal({ employees, onClose, onSaved }: Props) {
+  const [employeeId, setEmployeeId] = useState('');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
+  const [leaveType, setLeaveType] = useState<'Leave' | 'Training'>('Leave');
+  const [duration, setDuration] = useState<'Full' | 'Half'>('Full');
+  const [halfDay, setHalfDay] = useState<'Morning' | 'Evening'>('Morning');
+  const [saving, setSaving] = useState(false);
+  const [err, setErr] = useState('');
+
+  const active = employees.filter(employee => employee.is_active);
+
+  const handleSave = async () => {
+    if (!employeeId || !dateFrom) { setErr('Please fill all required fields'); return; }
+    setSaving(true);
+    setErr('');
+
+    const end = dateTo || dateFrom;
+    const start = new Date(dateFrom + 'T00:00:00');
+    const endDate = new Date(end + 'T00:00:00');
+    const rows: { employee_id: string; date: string; leave_type: string; duration: string; half_day: string | null }[] = [];
+    const current = new Date(start);
+    while (current <= endDate) {
+      const year = current.getFullYear();
+      const month = String(current.getMonth() + 1).padStart(2, '0');
+      const day = String(current.getDate()).padStart(2, '0');
+      rows.push({
+        employee_id: employeeId,
+        date: `${year}-${month}-${day}`,
+        leave_type: leaveType,
+        duration,
+        half_day: duration === 'Half' ? halfDay : null,
+      });
+      current.setDate(current.getDate() + 1);
+    }
+
+    const { error } = await supabase.from('leave_entries').upsert(rows, { onConflict: 'employee_id,date' });
+    setSaving(false);
+    if (error) { setErr(error.message); return; }
+    onSaved();
+    onClose();
+  };
+
+  return (
+    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+      <div className="bg-white rounded-xl shadow-2xl w-full max-w-sm">
+        <div className="flex items-center justify-between p-5 border-b border-slate-100">
+          <div className="flex items-center gap-2"><Calendar size={18} className="text-slate-500" /><h3 className="text-base font-semibold text-slate-800">Add Leave / Training</h3></div>
+          <button onClick={onClose} className="p-2 hover:bg-slate-100 rounded-lg transition-colors"><X size={18} className="text-slate-500" /></button>
+        </div>
+        <div className="p-5 space-y-4">
+          <div><label className="block text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5">Staff Member *</label><select value={employeeId} onChange={event => setEmployeeId(event.target.value)} className="w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-300"><option value="">Select staff...</option>{active.map(employee => <option key={employee.id} value={employee.id}>{employee.name}</option>)}</select></div>
+          <div className="grid grid-cols-2 gap-3"><div><label className="block text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5">From *</label><input type="date" value={dateFrom} onChange={event => setDateFrom(event.target.value)} className="w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-300" /></div><div><label className="block text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5">To</label><input type="date" value={dateTo} onChange={event => setDateTo(event.target.value)} min={dateFrom} className="w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-300" /></div></div>
+          <div><label className="block text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5">Type *</label><div className="flex gap-2">{(['Leave', 'Training'] as const).map(type => <button key={type} onClick={() => setLeaveType(type)} className={`flex-1 py-2.5 text-sm font-medium rounded-lg border-2 transition-all ${leaveType === type ? (type === 'Leave' ? 'border-red-400 bg-red-50 text-red-700' : 'border-amber-400 bg-amber-50 text-amber-700') : 'border-slate-200 text-slate-500 hover:border-slate-300'}`}>{type}</button>)}</div></div>
+          <div><label className="block text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5">Duration *</label><div className="flex gap-2">{(['Full', 'Half'] as const).map(value => <button key={value} onClick={() => setDuration(value)} className={`flex-1 py-2.5 text-sm font-medium rounded-lg border-2 transition-all ${duration === value ? 'border-slate-700 bg-slate-100 text-slate-800' : 'border-slate-200 text-slate-500 hover:border-slate-300'}`}>{value} day</button>)}</div></div>
+          {duration === 'Half' && <div><label className="block text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5">Half-day period *</label><div className="flex gap-2">{(['Morning', 'Evening'] as const).map(value => <button key={value} onClick={() => setHalfDay(value)} className={`flex-1 py-2.5 text-sm font-medium rounded-lg border-2 transition-all ${halfDay === value ? 'border-blue-500 bg-blue-50 text-blue-700' : 'border-slate-200 text-slate-500 hover:border-slate-300'}`}>{value}</button>)}</div></div>}
+          {err && <p className="text-sm text-red-500">{err}</p>}
+        </div>
+        <div className="p-5 pt-0 flex gap-2"><button onClick={onClose} className="flex-1 px-4 py-2.5 text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors">Cancel</button><button onClick={handleSave} disabled={saving} className="flex-1 px-4 py-2.5 text-sm font-medium text-white bg-slate-800 hover:bg-slate-700 rounded-lg transition-colors disabled:opacity-50">{saving ? 'Saving...' : 'Add'}</button></div>
+      </div>
+    </div>
+  );
+}
