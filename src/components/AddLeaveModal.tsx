@@ -14,6 +14,7 @@ export default function AddLeaveModal({ employees, onClose, onSaved }: Props) {
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [leaveType, setLeaveType] = useState<'Leave' | 'Training'>('Leave');
+  const [leaveCategory, setLeaveCategory] = useState<'Casual Leave' | 'Annual Leave' | 'Medical Leave' | 'Exam Leave' | 'Unpaid Leave' | ''>('');
   const [duration, setDuration] = useState<'Full' | 'Half'>('Full');
   const [halfDay, setHalfDay] = useState<'Morning' | 'Evening'>('Morning');
   const [saving, setSaving] = useState(false);
@@ -22,14 +23,14 @@ export default function AddLeaveModal({ employees, onClose, onSaved }: Props) {
   const active = employees.filter(employee => employee.is_active);
 
   const handleSave = async () => {
-    if (!employeeId || !dateFrom) { setErr('Please fill all required fields'); return; }
+    if (!employeeId || !dateFrom || (leaveType === 'Leave' && !leaveCategory)) { setErr('Please fill all required fields'); return; }
     setSaving(true);
     setErr('');
 
     const end = dateTo || dateFrom;
     const start = new Date(dateFrom + 'T00:00:00');
     const endDate = new Date(end + 'T00:00:00');
-    const rows: { employee_id: string; date: string; leave_type: string; duration: string; half_day: string | null }[] = [];
+    const rows: { employee_id: string; date: string; leave_type: string; leave_category: string | null; duration: string; half_day: string | null }[] = [];
     const current = new Date(start);
     while (current <= endDate) {
       const year = current.getFullYear();
@@ -39,6 +40,7 @@ export default function AddLeaveModal({ employees, onClose, onSaved }: Props) {
         employee_id: employeeId,
         date: `${year}-${month}-${day}`,
         leave_type: leaveType,
+        leave_category: leaveType === 'Leave' ? leaveCategory : null,
         duration,
         half_day: duration === 'Half' ? halfDay : null,
       });
@@ -62,7 +64,8 @@ export default function AddLeaveModal({ employees, onClose, onSaved }: Props) {
         <div className="p-5 space-y-4">
           <div><label className="block text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5">Staff Member *</label><select value={employeeId} onChange={event => setEmployeeId(event.target.value)} className="w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-300"><option value="">Select staff...</option>{active.map(employee => <option key={employee.id} value={employee.id}>{employee.name}</option>)}</select></div>
           <div className="grid grid-cols-2 gap-3"><div><label className="block text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5">From *</label><input type="date" value={dateFrom} onChange={event => setDateFrom(event.target.value)} className="w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-300" /></div><div><label className="block text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5">To</label><input type="date" value={dateTo} onChange={event => setDateTo(event.target.value)} min={dateFrom} className="w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-300" /></div></div>
-          <div><label className="block text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5">Type *</label><div className="flex gap-2">{(['Leave', 'Training'] as const).map(type => <button key={type} onClick={() => setLeaveType(type)} className={`flex-1 py-2.5 text-sm font-medium rounded-lg border-2 transition-all ${leaveType === type ? (type === 'Leave' ? 'border-red-400 bg-red-50 text-red-700' : 'border-amber-400 bg-amber-50 text-amber-700') : 'border-slate-200 text-slate-500 hover:border-slate-300'}`}>{type}</button>)}</div></div>
+          <div><label className="block text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5">Type *</label><div className="flex gap-2">{(['Leave', 'Training'] as const).map(type => <button key={type} onClick={() => { setLeaveType(type); if (type === 'Training') setLeaveCategory(''); }} className={`flex-1 py-2.5 text-sm font-medium rounded-lg border-2 transition-all ${leaveType === type ? (type === 'Leave' ? 'border-red-400 bg-red-50 text-red-700' : 'border-amber-400 bg-amber-50 text-amber-700') : 'border-slate-200 text-slate-500 hover:border-slate-300'}`}>{type}</button>)}</div></div>
+          {leaveType === 'Leave' && <div><label className="block text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5">Leave reason *</label><select value={leaveCategory} onChange={event => setLeaveCategory(event.target.value as typeof leaveCategory)} className="w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-300"><option value="">Select leave reason...</option>{['Casual Leave', 'Annual Leave', 'Medical Leave', 'Exam Leave', 'Unpaid Leave'].map(category => <option key={category} value={category}>{category}</option>)}</select></div>}
           <div><label className="block text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5">Duration *</label><div className="flex gap-2">{(['Full', 'Half'] as const).map(value => <button key={value} onClick={() => setDuration(value)} className={`flex-1 py-2.5 text-sm font-medium rounded-lg border-2 transition-all ${duration === value ? 'border-slate-700 bg-slate-100 text-slate-800' : 'border-slate-200 text-slate-500 hover:border-slate-300'}`}>{value} day</button>)}</div></div>
           {duration === 'Half' && <div><label className="block text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5">Half-day period *</label><div className="flex gap-2">{(['Morning', 'Evening'] as const).map(value => <button key={value} onClick={() => setHalfDay(value)} className={`flex-1 py-2.5 text-sm font-medium rounded-lg border-2 transition-all ${halfDay === value ? 'border-blue-500 bg-blue-50 text-blue-700' : 'border-slate-200 text-slate-500 hover:border-slate-300'}`}>{value}</button>)}</div></div>}
           {err && <p className="text-sm text-red-500">{err}</p>}

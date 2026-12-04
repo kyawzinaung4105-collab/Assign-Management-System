@@ -64,7 +64,7 @@ export default function LeavePanel({ employees, leaveEntries, onRefetch }: Props
               <li key={l.id} className="flex items-center justify-between px-5 py-3 hover:bg-slate-50/60 transition-colors">
                 <div className="flex items-center gap-3">
                   <span className={`inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold ${l.leave_type === 'Training' ? 'bg-amber-100 text-amber-700' : 'bg-red-100 text-red-700'}`}>
-                    {l.leave_type}
+                    {l.leave_type === 'Leave' ? l.leave_category ?? 'Leave' : 'Training'}
                   </span>
                   <div>
                     <p className="text-sm font-medium text-slate-800">{l.employeeName}</p>
