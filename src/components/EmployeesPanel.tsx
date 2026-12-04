@@ -55,9 +55,9 @@ export default function EmployeesPanel({ employees, onRefetch }: Props) {
     setSelectedIds(current => current.includes(id) ? current.filter(item => item !== id) : [...current, id]);
   };
 
-  const deleteSelected = async () => {
-    if (selectedIds.length === 0) return;
-    const selectedEmployees = employees.filter(employee => selectedIds.includes(employee.id));
+  const deleteEmployees = async (ids: string[]) => {
+    if (ids.length === 0) return;
+    const selectedEmployees = employees.filter(employee => ids.includes(employee.id));
     const confirmed = window.confirm(`Delete ${selectedEmployees.length} selected staff member${selectedEmployees.length === 1 ? '' : 's'}? This is allowed only when they have no assignments, leave records, or assignment history.`);
     if (!confirmed) return;
 
@@ -83,12 +83,14 @@ export default function EmployeesPanel({ employees, onRefetch }: Props) {
       return;
     }
 
-    const { error } = await supabase.from('employees').delete().in('id', selectedIds);
+    const { error } = await supabase.from('employees').delete().in('id', ids);
     setSaving(false);
     if (error) { setErr(error.message); return; }
     setSelectedIds([]);
     onRefetch();
   };
+
+  const deleteSelected = async () => deleteEmployees(selectedIds);
 
   return (
     <div className="max-w-3xl mx-auto p-6 space-y-6">
@@ -119,7 +121,7 @@ export default function EmployeesPanel({ employees, onRefetch }: Props) {
             </div></li>
           ) : (
             <li key={emp.id} className="flex items-center justify-between px-5 py-3 hover:bg-slate-50/60 transition-colors"><div className="flex items-center gap-3 min-w-0"><input type="checkbox" checked={selectedIds.includes(emp.id)} onChange={() => toggleSelected(emp.id)} aria-label={`Select ${emp.name}`} className="h-4 w-4 rounded border-slate-300 text-slate-700 focus:ring-slate-400" /><div className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold ${emp.is_active ? 'bg-slate-100 text-slate-700' : 'bg-slate-50 text-slate-300'}`}>{emp.name.charAt(0)}</div><div className="min-w-0"><div className="flex items-center gap-2"><span className={`text-sm font-medium truncate ${emp.is_active ? 'text-slate-800' : 'text-slate-400 line-through'}`}>{emp.name}</span>{emp.employee_code && <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-500">{emp.employee_code}</span>}</div><p className="text-[10px] text-slate-400">{emp.is_active ? 'Active' : 'Inactive'}</p></div></div>
-              <div className="flex items-center gap-1"><button onClick={() => startEdit(emp)} className="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg" title="Edit code or name"><Pencil size={14} /></button><button onClick={() => toggleActive(emp)} className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg transition-colors ${emp.is_active ? 'text-red-600 hover:bg-red-50' : 'text-green-600 hover:bg-green-50'}`}>{emp.is_active ? <><UserX size={13} />Deactivate</> : <><UserCheck size={13} />Activate</>}</button></div>
+              <div className="flex items-center gap-1"><button onClick={() => startEdit(emp)} className="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg" title="Edit code or name"><Pencil size={14} /></button><button onClick={() => toggleActive(emp)} className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg transition-colors ${emp.is_active ? 'text-red-600 hover:bg-red-50' : 'text-green-600 hover:bg-green-50'}`}>{emp.is_active ? <><UserX size={13} />Deactivate</> : <><UserCheck size={13} />Activate</>}</button><button onClick={() => deleteEmployees([emp.id])} disabled={saving} className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-red-700 border border-red-200 hover:bg-red-50 rounded-lg disabled:opacity-50" title="Permanently delete employee"><Trash2 size={13} />Delete</button></div>
             </li>
           ))}
         </ul>}
