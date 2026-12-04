@@ -31,6 +31,10 @@ function employeeInitials(name: string): string {
   return name.split(/\s+/).filter(Boolean).map(part => part[0]).join('').toUpperCase();
 }
 
+function normalizedName(name: string): string {
+  return name.trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
 async function parseWorkbook(file: File): Promise<WorkbookData> {
   const workbook = XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: true });
   const employeeSheet = workbook.Sheets['Employee Codes'];
@@ -48,7 +52,7 @@ async function parseWorkbook(file: File): Promise<WorkbookData> {
     dates.add(date);
     header.slice(1).forEach((headerCode, index) => {
       const value = row[index + 1];
-      const matchingEmployee = employees.find(employee => employeeInitials(employee.name) === headerCode.toUpperCase());
+      const matchingEmployee = employees.find(employee => employeeInitials(employee.name) === headerCode.toUpperCase() || normalizedName(employee.name) === normalizedName(headerCode));
       const employeeCode = matchingEmployee?.code ?? employees[index]?.code ?? headerCode;
       if (employeeCode && value !== null && value !== undefined && String(value).trim()) cells.push({ date, code: employeeCode, value: String(value).trim() });
     });
