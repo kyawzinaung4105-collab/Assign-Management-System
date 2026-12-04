@@ -14,6 +14,7 @@ interface Props {
 
 export default function AssignOverrideModal({ date, employee, taskTypes, existing, onClose, onSaved }: Props) {
   const [taskTypeId, setTaskTypeId] = useState(existing?.task_type_id ?? taskTypes[0]?.id ?? '');
+  const [reason, setReason] = useState('');
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState('');
 
@@ -29,6 +30,15 @@ export default function AssignOverrideModal({ date, employee, taskTypes, existin
     );
     setSaving(false);
     if (error) { setErr(error.message); return; }
+    const { error: historyError } = await supabase.from('assignment_history').insert({
+      date,
+      employee_id: employee.id,
+      previous_task_type_id: existing?.task_type_id ?? null,
+      new_task_type_id: taskTypeId,
+      source: 'manual',
+      reason: reason.trim() || null,
+    });
+    if (historyError) { setErr(historyError.message); setSaving(false); return; }
     onSaved();
     onClose();
   };
@@ -57,6 +67,7 @@ export default function AssignOverrideModal({ date, employee, taskTypes, existin
               {taskTypeId === t.id && <span className="ml-auto text-xs font-semibold" style={{ color: t.color }}>Selected</span>}
             </label>
           ))}
+          <input value={reason} onChange={event => setReason(event.target.value)} placeholder="Reason (optional)" className="w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-300" />
           {err && <p className="text-sm text-red-500">{err}</p>}
         </div>
         <div className="p-5 pt-0 flex gap-2">

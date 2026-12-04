@@ -35,7 +35,7 @@ export function autoAssignDate(
     for (const task of activeTasks) counts[employee.id][task.id] = 0;
   }
   for (const assignment of existingAssignments) {
-    if (assignment.date === date || assignment.is_manual || !counts[assignment.employee_id]) continue;
+    if (assignment.date === date || !counts[assignment.employee_id]) continue;
     if (counts[assignment.employee_id][assignment.task_type_id] !== undefined) counts[assignment.employee_id][assignment.task_type_id]++;
   }
 

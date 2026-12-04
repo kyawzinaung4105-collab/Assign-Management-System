@@ -1,5 +1,6 @@
 export interface Employee {
   id: string;
+  employee_code: string | null;
   name: string;
   is_active: boolean;
   sort_order: number;
@@ -40,6 +41,17 @@ export interface DailyAssignment {
   employee_id: string;
   task_type_id: string;
   is_manual: boolean;
+}
+
+export interface AssignmentHistory {
+  id: string;
+  date: string;
+  employee_id: string;
+  previous_task_type_id: string | null;
+  new_task_type_id: string | null;
+  source: 'automatic' | 'manual' | 'import';
+  reason: string | null;
+  created_at: string;
 }
 
 export type TabKey = 'schedule' | 'leave' | 'employees' | 'tasks' | 'holidays' | 'reports';

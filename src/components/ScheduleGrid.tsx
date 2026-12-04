@@ -76,6 +76,14 @@ export default function ScheduleGrid({ employees, taskTypes, leaveEntries, holid
         { onConflict: 'date,employee_id' }
       );
       if (error) console.error(error);
+      else await supabase.from('assignment_history').insert(results.map(result => ({
+        date,
+        employee_id: result.employeeId,
+        previous_task_type_id: null,
+        new_task_type_id: result.taskTypeId,
+        source: 'automatic' as const,
+        reason: null,
+      })));
     }
     setAssigning(null);
     onRefetch();
@@ -88,10 +96,18 @@ export default function ScheduleGrid({ employees, taskTypes, leaveEntries, holid
       if (!isDateFullyAssigned(dateString) && (callPlanMap.get(dateString)?.length ?? 0) > 0) {
         const results = autoAssignDate(dateString, activeEmployees, activeTasks, leaveEntries, assignments, callPlans, holidays);
         if (results.length > 0) {
-          await supabase.from('daily_assignments').upsert(
+          const { error } = await supabase.from('daily_assignments').upsert(
             results.map(result => ({ date: dateString, employee_id: result.employeeId, task_type_id: result.taskTypeId, is_manual: false })),
             { onConflict: 'date,employee_id' }
           );
+          if (!error) await supabase.from('assignment_history').insert(results.map(result => ({
+            date: dateString,
+            employee_id: result.employeeId,
+            previous_task_type_id: null,
+            new_task_type_id: result.taskTypeId,
+            source: 'automatic' as const,
+            reason: null,
+          })));
         }
       }
     }
