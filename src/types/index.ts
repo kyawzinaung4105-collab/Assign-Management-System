@@ -19,7 +19,7 @@ export interface LeaveEntry {
   employee_id: string;
   date: string;
   leave_type: 'Leave' | 'Training';
-  leave_category: 'Casual Leave' | 'Annual Leave' | 'Medical Leave' | 'Exam Leave' | 'Unpaid Leave' | null;
+  leave_category: string | null;
   duration: 'Full' | 'Half';
   half_day: 'Morning' | 'Evening' | null;
 }
