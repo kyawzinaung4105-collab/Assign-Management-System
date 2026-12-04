@@ -33,6 +33,7 @@ export interface DailyCallPlan {
   id: string;
   date: string;
   task_type_id: string;
+  headcount: number;
 }
 
 export interface DailyAssignment {

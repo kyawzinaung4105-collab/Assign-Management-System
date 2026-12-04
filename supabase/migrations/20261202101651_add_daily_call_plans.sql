@@ -18,9 +18,14 @@ CREATE TABLE IF NOT EXISTS daily_call_plans (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   date date NOT NULL,
   task_type_id uuid NOT NULL REFERENCES task_types(id) ON DELETE CASCADE,
+  headcount int NOT NULL DEFAULT 1 CHECK (headcount > 0),
   created_at timestamptz DEFAULT now(),
   UNIQUE(date, task_type_id)
 );
+
+ALTER TABLE daily_call_plans ADD COLUMN IF NOT EXISTS headcount int NOT NULL DEFAULT 1;
+ALTER TABLE daily_call_plans DROP CONSTRAINT IF EXISTS daily_call_plans_headcount_check;
+ALTER TABLE daily_call_plans ADD CONSTRAINT daily_call_plans_headcount_check CHECK (headcount > 0);
 
 CREATE INDEX IF NOT EXISTS idx_daily_call_plans_date ON daily_call_plans(date);
 

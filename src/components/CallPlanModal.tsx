@@ -12,18 +12,26 @@ interface Props {
 }
 
 export default function CallPlanModal({ date, taskTypes, plans, onClose, onSaved }: Props) {
-  const planned = new Set(plans.filter(p => p.date === date).map(p => p.task_type_id));
-  const [selected, setSelected] = useState<Set<string>>(planned);
+  const planned = plans.filter(p => p.date === date).reduce<Record<string, number>>((result, plan) => {
+    result[plan.task_type_id] = Math.max(1, plan.headcount ?? 1);
+    return result;
+  }, {});
+  const [selected, setSelected] = useState<Record<string, number>>(planned);
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState('');
   const activeTasks = taskTypes.filter(t => t.is_active);
 
   const toggle = (id: string) => {
     setSelected(current => {
-      const next = new Set(current);
-      if (next.has(id)) next.delete(id); else next.add(id);
+      const next = { ...current };
+      if (next[id]) delete next[id]; else next[id] = 1;
       return next;
     });
+  };
+
+  const setHeadcount = (id: string, value: string) => {
+    const headcount = Math.max(1, Math.min(99, Number.parseInt(value, 10) || 1));
+    setSelected(current => ({ ...current, [id]: headcount }));
   };
 
   const handleSave = async () => {
@@ -31,7 +39,7 @@ export default function CallPlanModal({ date, taskTypes, plans, onClose, onSaved
     setErr('');
     const { error: deleteError } = await supabase.from('daily_call_plans').delete().eq('date', date);
     if (deleteError) { setErr(deleteError.message); setSaving(false); return; }
-    const rows = Array.from(selected).map(task_type_id => ({ date, task_type_id }));
+    const rows = Object.entries(selected).map(([task_type_id, headcount]) => ({ date, task_type_id, headcount }));
     if (rows.length > 0) {
       const { error: insertError } = await supabase.from('daily_call_plans').insert(rows);
       if (insertError) { setErr(insertError.message); setSaving(false); return; }
@@ -57,21 +65,26 @@ export default function CallPlanModal({ date, taskTypes, plans, onClose, onSaved
           <button onClick={onClose} className="p-2 hover:bg-slate-100 rounded-lg transition-colors"><X size={18} className="text-slate-500" /></button>
         </div>
         <div className="p-5">
-          <p className="text-sm text-slate-600 mb-4">Select the calls the owner wants to use. Auto-assignment will balance staff history using only these calls.</p>
+          <p className="text-sm text-slate-600 mb-4">Select each task and set how many people should handle it. Auto-assignment will balance staff history within these requested headcounts.</p>
           <div className="space-y-2">
             {activeTasks.map(task => {
-              const isSelected = selected.has(task.id);
+              const headcount = selected[task.id];
+              const isSelected = Boolean(headcount);
               return (
-                <button key={task.id} onClick={() => toggle(task.id)}
-                  className="w-full flex items-center gap-3 p-3 rounded-lg border-2 text-left transition-all"
+                <div key={task.id} onClick={() => toggle(task.id)} role="button" tabIndex={0}
+                  onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') toggle(task.id); }}
+                  className="w-full flex items-center gap-3 p-3 rounded-lg border-2 text-left transition-all cursor-pointer"
                   style={{ borderColor: isSelected ? task.color : '#e2e8f0', background: isSelected ? task.color + '12' : 'white' }}>
                   <span className="w-3 h-3 rounded-full flex-shrink-0" style={{ background: task.color }} />
                   <span className="flex-1 text-sm font-semibold text-slate-700">{task.name}</span>
+                  {isSelected && <label className="flex items-center gap-1 text-xs text-slate-500" onClick={event => event.stopPropagation()}>People
+                    <input type="number" min="1" max="99" value={headcount} onChange={event => setHeadcount(task.id, event.target.value)} onClick={event => event.stopPropagation()} className="w-14 rounded border border-slate-200 bg-white px-2 py-1 text-center text-sm font-semibold text-slate-700" />
+                  </label>}
                   <span className="w-5 h-5 rounded border flex items-center justify-center"
                     style={{ borderColor: isSelected ? task.color : '#cbd5e1', background: isSelected ? task.color : 'white' }}>
                     {isSelected && <Check size={13} className="text-white" />}
                   </span>
-                </button>
+                </div>
               );
             })}
           </div>
@@ -80,7 +93,7 @@ export default function CallPlanModal({ date, taskTypes, plans, onClose, onSaved
         </div>
         <div className="p-5 pt-0 flex gap-2">
           <button onClick={onClose} className="flex-1 px-4 py-2.5 text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors">Cancel</button>
-          <button onClick={handleSave} disabled={saving || selected.size === 0}
+          <button onClick={handleSave} disabled={saving || Object.keys(selected).length === 0}
             className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium text-white bg-slate-800 hover:bg-slate-700 rounded-lg transition-colors disabled:opacity-50">
             <Save size={14} />
             {saving ? 'Saving...' : 'Save call plan'}

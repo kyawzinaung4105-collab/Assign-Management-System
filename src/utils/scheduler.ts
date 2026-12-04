@@ -21,7 +21,8 @@ export function autoAssignDate(
   const fullDayLeaveIds = new Set(
     leaveEntries.filter(entry => entry.date === date && entry.duration === 'Full').map(entry => entry.employee_id)
   );
-  const plannedTaskIds = new Set(callPlans.filter(plan => plan.date === date).map(plan => plan.task_type_id));
+  const plannedForDate = callPlans.filter(plan => plan.date === date);
+  const plannedTaskIds = new Set(plannedForDate.map(plan => plan.task_type_id));
   const activeTasks = taskTypes.filter(task => task.is_active && plannedTaskIds.has(task.id)).sort((a, b) => a.sort_order - b.sort_order);
   if (activeTasks.length === 0) return [];
 
@@ -41,14 +42,23 @@ export function autoAssignDate(
 
   const todayTaskCounts: Record<string, number> = {};
   for (const task of activeTasks) todayTaskCounts[task.id] = 0;
+  const remainingSlots: Record<string, number> = {};
+  for (const task of activeTasks) {
+    remainingSlots[task.id] = Math.max(0, plannedForDate.find(plan => plan.task_type_id === task.id)?.headcount ?? 1);
+  }
 
-  return available.map(employee => {
-    const selectedTask = activeTasks.reduce((best, task) => {
+  const results: AssignResult[] = [];
+  for (const employee of available) {
+    const eligibleTasks = activeTasks.filter(task => remainingSlots[task.id] > 0);
+    if (eligibleTasks.length === 0) break;
+    const selectedTask = eligibleTasks.reduce((best, task) => {
       const bestScore = (counts[employee.id][best.id] * 10) + todayTaskCounts[best.id];
       const taskScore = (counts[employee.id][task.id] * 10) + todayTaskCounts[task.id];
       return taskScore < bestScore ? task : best;
     });
     todayTaskCounts[selectedTask.id]++;
-    return { employeeId: employee.id, taskTypeId: selectedTask.id };
-  });
+    remainingSlots[selectedTask.id]--;
+    results.push({ employeeId: employee.id, taskTypeId: selectedTask.id });
+  }
+  return results;
 }
