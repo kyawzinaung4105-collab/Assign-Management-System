@@ -42,9 +42,10 @@ async function parseWorkbook(file: File): Promise<WorkbookData> {
     const date = sqlDate(row[0]);
     if (!date) continue;
     dates.add(date);
-    header.slice(1).forEach((code, index) => {
+    header.slice(1).forEach((headerCode, index) => {
       const value = row[index + 1];
-      if (code && value !== null && value !== undefined && String(value).trim()) cells.push({ date, code, value: String(value).trim() });
+      const employeeCode = employees[index]?.code ?? headerCode;
+      if (employeeCode && value !== null && value !== undefined && String(value).trim()) cells.push({ date, code: employeeCode, value: String(value).trim() });
     });
   }
   if (employees.length === 0 || cells.length === 0) throw new Error('No importable employee or assignment rows were found.');
