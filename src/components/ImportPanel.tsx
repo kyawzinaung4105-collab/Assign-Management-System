@@ -27,6 +27,10 @@ function sqlDate(value: unknown): string | null {
   return `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, '0')}-${String(parsed.getDate()).padStart(2, '0')}`;
 }
 
+function employeeInitials(name: string): string {
+  return name.split(/\s+/).filter(Boolean).map(part => part[0]).join('').toUpperCase();
+}
+
 async function parseWorkbook(file: File): Promise<WorkbookData> {
   const workbook = XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: true });
   const employeeSheet = workbook.Sheets['Employee Codes'];
@@ -44,7 +48,8 @@ async function parseWorkbook(file: File): Promise<WorkbookData> {
     dates.add(date);
     header.slice(1).forEach((headerCode, index) => {
       const value = row[index + 1];
-      const employeeCode = employees[index]?.code ?? headerCode;
+      const matchingEmployee = employees.find(employee => employeeInitials(employee.name) === headerCode.toUpperCase());
+      const employeeCode = matchingEmployee?.code ?? employees[index]?.code ?? headerCode;
       if (employeeCode && value !== null && value !== undefined && String(value).trim()) cells.push({ date, code: employeeCode, value: String(value).trim() });
     });
   }
