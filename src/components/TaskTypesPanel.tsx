@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Plus, Eye, EyeOff } from 'lucide-react';
+import { Plus, Eye, EyeOff, Trash2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import type { TaskType } from '@/types';
 
@@ -11,10 +11,15 @@ export default function TaskTypesPanel({ taskTypes, onRefetch }: Props) {
   const [name, setName] = useState('');
   const [color, setColor] = useState('#3B82F6');
   const [saving, setSaving] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [err, setErr] = useState('');
 
   const handleAdd = async () => {
     if (!name.trim()) return;
+    if (taskTypes.some(task => task.name.trim().toLowerCase() === name.trim().toLowerCase())) {
+      setErr('A task with this name already exists.');
+      return;
+    }
     setSaving(true); setErr('');
     const maxOrder = Math.max(0, ...taskTypes.map(t => t.sort_order));
     const { error } = await supabase.from('task_types').insert({ name: name.trim(), color, sort_order: maxOrder + 1 });
@@ -25,7 +30,34 @@ export default function TaskTypesPanel({ taskTypes, onRefetch }: Props) {
   };
 
   const toggleActive = async (t: TaskType) => {
-    await supabase.from('task_types').update({ is_active: !t.is_active }).eq('id', t.id);
+    setErr('');
+    const { error } = await supabase.from('task_types').update({ is_active: !t.is_active }).eq('id', t.id);
+    if (error) { setErr(error.message); return; }
+    onRefetch();
+  };
+
+  const handleDelete = async (t: TaskType) => {
+    if (!window.confirm(`Delete “${t.name}”? This cannot be undone.`)) return;
+    setDeletingId(t.id); setErr('');
+
+    const [assignmentRes, callPlanRes] = await Promise.all([
+      supabase.from('daily_assignments').select('id', { count: 'exact', head: true }).eq('task_type_id', t.id),
+      supabase.from('daily_call_plans').select('id', { count: 'exact', head: true }).eq('task_type_id', t.id),
+    ]);
+    if (assignmentRes.error || callPlanRes.error) {
+      setDeletingId(null);
+      setErr('Could not check whether this task is in use. Please try again.');
+      return;
+    }
+    if ((assignmentRes.count ?? 0) > 0 || (callPlanRes.count ?? 0) > 0) {
+      setDeletingId(null);
+      setErr(`“${t.name}” is used by saved assignments or call plans. Hide it instead so existing records stay safe.`);
+      return;
+    }
+
+    const { error } = await supabase.from('task_types').delete().eq('id', t.id);
+    setDeletingId(null);
+    if (error) { setErr(error.message); return; }
     onRefetch();
   };
 
@@ -75,10 +107,18 @@ export default function TaskTypesPanel({ taskTypes, onRefetch }: Props) {
                   <span className="w-4 h-4 rounded flex-shrink-0" style={{ background: t.color, opacity: t.is_active ? 1 : 0.3 }} />
                   <span className={`text-sm font-medium ${t.is_active ? 'text-slate-800' : 'text-slate-400 line-through'}`}>{t.name}</span>
                 </div>
-                <button onClick={() => toggleActive(t)}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg transition-colors ${t.is_active ? 'text-slate-500 hover:bg-slate-100' : 'text-green-600 hover:bg-green-50'}`}>
-                  {t.is_active ? <><EyeOff size={13} />Hide</> : <><Eye size={13} />Show</>}
-                </button>
+                <div className="flex items-center gap-1">
+                  <button onClick={() => toggleActive(t)}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg transition-colors ${t.is_active ? 'text-slate-500 hover:bg-slate-100' : 'text-green-600 hover:bg-green-50'}`}>
+                    {t.is_active ? <><EyeOff size={13} />Hide</> : <><Eye size={13} />Show</>}
+                  </button>
+                  <button onClick={() => handleDelete(t)} disabled={deletingId !== null}
+                    className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-red-500 hover:bg-red-50 rounded-lg transition-colors disabled:opacity-40"
+                    title="Delete task type">
+                    <Trash2 size={13} />
+                    {deletingId === t.id ? '...' : 'Delete'}
+                  </button>
+                </div>
               </li>
             ))}
           </ul>
