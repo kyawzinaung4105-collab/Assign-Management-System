@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, Pencil, Plus, UserCheck, UserX, X } from 'lucide-react';
+import { Check, Pencil, Plus, Trash2, UserCheck, UserX, X } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import type { Employee } from '@/types';
 
@@ -13,15 +13,19 @@ export default function EmployeesPanel({ employees, onRefetch }: Props) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editCode, setEditCode] = useState('');
   const [editName, setEditName] = useState('');
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
   const handleAdd = async () => {
     if (!name.trim()) return;
     setSaving(true); setErr('');
     const maxOrder = Math.max(0, ...employees.map(e => e.sort_order));
     const normalizedCode = code.replace(/\D/g, '') || null;
+    if (normalizedCode && employees.some(employee => employee.employee_code === normalizedCode)) {
+      setSaving(false); setErr(`Employee code ${normalizedCode} is already in use.`); return;
+    }
     const { error } = await supabase.from('employees').insert({ employee_code: normalizedCode, name: name.trim(), sort_order: maxOrder + 1 });
     setSaving(false);
-    if (error) { setErr(error.message); return; }
+    if (error) { setErr(error.code === '23505' ? `Employee code ${normalizedCode} is already in use.` : error.message); return; }
     setName(''); setCode(''); onRefetch();
   };
 
@@ -32,9 +36,13 @@ export default function EmployeesPanel({ employees, onRefetch }: Props) {
   const saveEdit = async (employee: Employee) => {
     if (!editName.trim()) return;
     setSaving(true); setErr('');
-    const { error } = await supabase.from('employees').update({ employee_code: editCode.replace(/\D/g, '') || null, name: editName.trim() }).eq('id', employee.id);
+    const normalizedCode = editCode.replace(/\D/g, '') || null;
+    if (normalizedCode && employees.some(item => item.id !== employee.id && item.employee_code === normalizedCode)) {
+      setSaving(false); setErr(`Employee code ${normalizedCode} is already in use.`); return;
+    }
+    const { error } = await supabase.from('employees').update({ employee_code: normalizedCode, name: editName.trim() }).eq('id', employee.id);
     setSaving(false);
-    if (error) { setErr(error.message); return; }
+    if (error) { setErr(error.code === '23505' ? `Employee code ${normalizedCode} is already in use.` : error.message); return; }
     setEditingId(null); onRefetch();
   };
 
@@ -43,11 +51,50 @@ export default function EmployeesPanel({ employees, onRefetch }: Props) {
     onRefetch();
   };
 
+  const toggleSelected = (id: string) => {
+    setSelectedIds(current => current.includes(id) ? current.filter(item => item !== id) : [...current, id]);
+  };
+
+  const deleteSelected = async () => {
+    if (selectedIds.length === 0) return;
+    const selectedEmployees = employees.filter(employee => selectedIds.includes(employee.id));
+    const confirmed = window.confirm(`Delete ${selectedEmployees.length} selected staff member${selectedEmployees.length === 1 ? '' : 's'}? This is allowed only when they have no assignments, leave records, or assignment history.`);
+    if (!confirmed) return;
+
+    setSaving(true); setErr('');
+    const blockedNames: string[] = [];
+    for (const employee of selectedEmployees) {
+      const [assignments, leave, history] = await Promise.all([
+        supabase.from('daily_assignments').select('id', { count: 'exact', head: true }).eq('employee_id', employee.id),
+        supabase.from('leave_entries').select('id', { count: 'exact', head: true }).eq('employee_id', employee.id),
+        supabase.from('assignment_history').select('id', { count: 'exact', head: true }).eq('employee_id', employee.id),
+      ]);
+      if (assignments.error || leave.error || history.error) {
+        setSaving(false);
+        setErr('Could not verify employee history. Please try again.');
+        return;
+      }
+      if ((assignments.count ?? 0) > 0 || (leave.count ?? 0) > 0 || (history.count ?? 0) > 0) blockedNames.push(employee.name);
+    }
+
+    if (blockedNames.length > 0) {
+      setSaving(false);
+      setErr(`Cannot permanently delete: ${blockedNames.join(', ')}. Deactivate them instead so their history remains intact.`);
+      return;
+    }
+
+    const { error } = await supabase.from('employees').delete().in('id', selectedIds);
+    setSaving(false);
+    if (error) { setErr(error.message); return; }
+    setSelectedIds([]);
+    onRefetch();
+  };
+
   return (
     <div className="max-w-3xl mx-auto p-6 space-y-6">
       <div>
         <h2 className="text-lg font-bold text-slate-800 mb-1">Staff Members</h2>
-        <p className="text-sm text-slate-500">Use a stable code for imports. Deactivate staff instead of deleting them so old assignments remain intact.</p>
+        <p className="text-sm text-slate-500">Use a stable code for imports. Select staff below to delete only records with no history; deactivate staff with existing history.</p>
       </div>
 
       <div className="bg-white rounded-xl border border-slate-200 p-5">
@@ -61,7 +108,7 @@ export default function EmployeesPanel({ employees, onRefetch }: Props) {
       </div>
 
       <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-        <div className="px-5 py-3 border-b border-slate-100 flex items-center justify-between"><h3 className="text-sm font-semibold text-slate-700">All Staff</h3><span className="text-xs text-slate-400">{employees.filter(e => e.is_active).length} active</span></div>
+        <div className="px-5 py-3 border-b border-slate-100 flex items-center justify-between gap-3"><div className="flex items-center gap-3"><h3 className="text-sm font-semibold text-slate-700">All Staff</h3><span className="text-xs text-slate-400">{employees.filter(e => e.is_active).length} active</span></div>{selectedIds.length > 0 && <button onClick={deleteSelected} disabled={saving} className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 rounded-lg disabled:opacity-50"><Trash2 size={13} />{saving ? 'Checking...' : `Delete selected (${selectedIds.length})`}</button>}</div>
         {employees.length === 0 ? <p className="text-sm text-slate-400 text-center py-8">No staff members yet.</p> : <ul className="divide-y divide-slate-50">
           {employees.map(emp => editingId === emp.id ? (
             <li key={emp.id} className="px-5 py-3 bg-slate-50/70"><div className="grid grid-cols-1 sm:grid-cols-[150px_1fr_auto_auto] gap-2 items-center">
@@ -71,8 +118,7 @@ export default function EmployeesPanel({ employees, onRefetch }: Props) {
               <button onClick={() => setEditingId(null)} className="p-2 rounded-lg text-slate-500 hover:bg-slate-200" title="Cancel"><X size={16} /></button>
             </div></li>
           ) : (
-            <li key={emp.id} className="flex items-center justify-between px-5 py-3 hover:bg-slate-50/60 transition-colors">
-              <div className="flex items-center gap-3 min-w-0"><div className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold ${emp.is_active ? 'bg-slate-100 text-slate-700' : 'bg-slate-50 text-slate-300'}`}>{emp.name.charAt(0)}</div><div className="min-w-0"><div className="flex items-center gap-2"><span className={`text-sm font-medium truncate ${emp.is_active ? 'text-slate-800' : 'text-slate-400 line-through'}`}>{emp.name}</span>{emp.employee_code && <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-500">{emp.employee_code}</span>}</div><p className="text-[10px] text-slate-400">{emp.is_active ? 'Active' : 'Inactive'}</p></div></div>
+            <li key={emp.id} className="flex items-center justify-between px-5 py-3 hover:bg-slate-50/60 transition-colors"><div className="flex items-center gap-3 min-w-0"><input type="checkbox" checked={selectedIds.includes(emp.id)} onChange={() => toggleSelected(emp.id)} aria-label={`Select ${emp.name}`} className="h-4 w-4 rounded border-slate-300 text-slate-700 focus:ring-slate-400" /><div className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold ${emp.is_active ? 'bg-slate-100 text-slate-700' : 'bg-slate-50 text-slate-300'}`}>{emp.name.charAt(0)}</div><div className="min-w-0"><div className="flex items-center gap-2"><span className={`text-sm font-medium truncate ${emp.is_active ? 'text-slate-800' : 'text-slate-400 line-through'}`}>{emp.name}</span>{emp.employee_code && <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-500">{emp.employee_code}</span>}</div><p className="text-[10px] text-slate-400">{emp.is_active ? 'Active' : 'Inactive'}</p></div></div>
               <div className="flex items-center gap-1"><button onClick={() => startEdit(emp)} className="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg" title="Edit code or name"><Pencil size={14} /></button><button onClick={() => toggleActive(emp)} className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg transition-colors ${emp.is_active ? 'text-red-600 hover:bg-red-50' : 'text-green-600 hover:bg-green-50'}`}>{emp.is_active ? <><UserX size={13} />Deactivate</> : <><UserCheck size={13} />Activate</>}</button></div>
             </li>
           ))}
