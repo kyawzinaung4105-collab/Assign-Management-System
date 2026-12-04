@@ -5,6 +5,10 @@ export function toDateStr(date: Date): string {
   return `${y}-${m}-${d}`;
 }
 
+export function isLockedDate(dateStr: string): boolean {
+  return dateStr <= toDateStr(new Date());
+}
+
 export function parseLocalDate(dateStr: string): Date {
   return new Date(dateStr + 'T00:00:00');
 }
