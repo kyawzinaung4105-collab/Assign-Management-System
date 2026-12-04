@@ -53,7 +53,7 @@ async function parseWorkbook(file: File): Promise<WorkbookData> {
     header.slice(1).forEach((headerCode, index) => {
       const value = row[index + 1];
       const matchingEmployee = employees.find(employee => employeeInitials(employee.name) === headerCode.toUpperCase() || normalizedName(employee.name) === normalizedName(headerCode));
-      const employeeCode = matchingEmployee?.code ?? employees[index]?.code ?? headerCode;
+      const employeeCode = matchingEmployee?.code;
       if (employeeCode && value !== null && value !== undefined && String(value).trim()) cells.push({ date, code: employeeCode, value: String(value).trim() });
     });
   }
@@ -121,11 +121,11 @@ export default function ImportPanel({ employees, taskTypes, onRefetch }: ImportP
         const taskId = taskIds.get(cell.value.toLowerCase());
         return employeeId && taskId ? [{ date: cell.date, employee_id: employeeId, previous_task_type_id: null, new_task_type_id: taskId, source: 'import' as const, reason: `Imported from ${fileName}` }] : [];
       });
-      const existingHistory = historyRows.length ? await supabase.from('assignment_history').select('date, employee_id, new_task_type_id, source').eq('source', 'import').gte('date', data.dates[0]).lte('date', data.dates[data.dates.length - 1]) : { data: [], error: null };
-      if (existingHistory.error) throw existingHistory.error;
-      const historyKey = new Set((existingHistory.data ?? []).map(row => `${row.date}|${row.employee_id}|${row.new_task_type_id}`));
-      const newHistoryRows = historyRows.filter(row => !historyKey.has(`${row.date}|${row.employee_id}|${row.new_task_type_id}`));
-      if (newHistoryRows.length) { const result = await supabase.from('assignment_history').insert(newHistoryRows); if (result.error) throw result.error; }
+      const clearHistory = await supabase.from('assignment_history').delete().eq('source', 'import').gte('date', data.dates[0]).lte('date', data.dates[data.dates.length - 1]);
+      if (clearHistory.error) throw clearHistory.error;
+      const clearAutomaticAssignments = await supabase.from('daily_assignments').delete().eq('is_manual', false).gte('date', data.dates[0]).lte('date', data.dates[data.dates.length - 1]);
+      if (clearAutomaticAssignments.error) throw clearAutomaticAssignments.error;
+      if (historyRows.length) { const result = await supabase.from('assignment_history').insert(historyRows); if (result.error) throw result.error; }
 
       const leaveRows = data.cells.filter(cell => cell.value.toLowerCase() === 'leave').flatMap(cell => {
         const employeeId = employeeIds.get(cell.code);
@@ -136,7 +136,7 @@ export default function ImportPanel({ employees, taskTypes, onRefetch }: ImportP
       const today = new Date().toISOString().slice(0, 10);
       const futureAssignments = historyRows.filter(row => row.date > today).map(row => ({ date: row.date, employee_id: row.employee_id, task_type_id: row.new_task_type_id, is_manual: false }));
       if (futureAssignments.length) { const result = await supabase.from('daily_assignments').upsert(futureAssignments, { onConflict: 'date,employee_id' }); if (result.error) throw result.error; }
-      setMessage(`Imported ${newHistoryRows.length} new history rows and ${leaveRows.length} leave rows. Existing duplicate rows were skipped.`);
+      setMessage(`Imported ${historyRows.length} history rows and ${leaveRows.length} leave rows. Previous imported records in this date range were replaced.`);
       setDone(true); onRefetch();
     } catch (e) { setError(e instanceof Error ? e.message : 'Import failed.'); }
     finally { setLoading(false); }
