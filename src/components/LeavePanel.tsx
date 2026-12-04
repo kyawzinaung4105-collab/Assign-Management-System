@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Plus, Trash2, Calendar } from 'lucide-react';
+import { Plus, Trash2, Calendar, Pencil } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import type { Employee, LeaveEntry } from '@/types';
 import AddLeaveModal from './AddLeaveModal';
+import EditLeaveModal from './EditLeaveModal';
 
 interface LeaveWithEmployee extends LeaveEntry { employeeName: string }
 
@@ -14,6 +15,7 @@ interface Props {
 
 export default function LeavePanel({ employees, leaveEntries, onRefetch }: Props) {
   const [showAdd, setShowAdd] = useState(false);
+  const [editing, setEditing] = useState<LeaveEntry | null>(null);
   const [filterEmp, setFilterEmp] = useState('');
 
   const empMap = new Map(employees.map(e => [e.id, e.name]));
@@ -73,10 +75,13 @@ export default function LeavePanel({ employees, leaveEntries, onRefetch }: Props
                     </p>
                   </div>
                 </div>
-                <button onClick={() => handleDelete(l.id)}
-                  className="p-2 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors">
+                <div className="flex items-center gap-1"><button onClick={() => setEditing(l)} title="Edit record"
+                  className="rounded-lg p-2 text-slate-400 transition-colors hover:bg-blue-50 hover:text-blue-600">
+                  <Pencil size={15} />
+                </button><button onClick={() => handleDelete(l.id)} title="Delete record"
+                  className="rounded-lg p-2 text-slate-400 transition-colors hover:bg-red-50 hover:text-red-500">
                   <Trash2 size={15} />
-                </button>
+                </button></div>
               </li>
             ))}
           </ul>
@@ -90,6 +95,7 @@ export default function LeavePanel({ employees, leaveEntries, onRefetch }: Props
           onSaved={onRefetch}
         />
       )}
+      {editing && <EditLeaveModal employees={employees} entry={editing} onClose={() => setEditing(null)} onSaved={onRefetch} />}
     </div>
   );
 }
