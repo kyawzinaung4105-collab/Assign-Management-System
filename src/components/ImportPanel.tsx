@@ -121,9 +121,10 @@ export default function ImportPanel({ employees, taskTypes, onRefetch }: ImportP
         const taskId = taskIds.get(cell.value.toLowerCase());
         return employeeId && taskId ? [{ date: cell.date, employee_id: employeeId, previous_task_type_id: null, new_task_type_id: taskId, source: 'import' as const, reason: `Imported from ${fileName}` }] : [];
       });
+      const today = new Date().toISOString().slice(0, 10);
       const clearHistory = await supabase.from('assignment_history').delete().eq('source', 'import').gte('date', data.dates[0]).lte('date', data.dates[data.dates.length - 1]);
       if (clearHistory.error) throw clearHistory.error;
-      const clearAutomaticAssignments = await supabase.from('daily_assignments').delete().eq('is_manual', false).gte('date', data.dates[0]).lte('date', data.dates[data.dates.length - 1]);
+      const clearAutomaticAssignments = await supabase.from('daily_assignments').delete().eq('is_manual', false).gt('date', today).gte('date', data.dates[0]).lte('date', data.dates[data.dates.length - 1]);
       if (clearAutomaticAssignments.error) throw clearAutomaticAssignments.error;
       if (historyRows.length) { const result = await supabase.from('assignment_history').insert(historyRows); if (result.error) throw result.error; }
 
@@ -133,7 +134,6 @@ export default function ImportPanel({ employees, taskTypes, onRefetch }: ImportP
       });
       if (leaveRows.length) { const result = await supabase.from('leave_entries').upsert(leaveRows, { onConflict: 'employee_id,date' }); if (result.error) throw result.error; }
 
-      const today = new Date().toISOString().slice(0, 10);
       const futureAssignments = historyRows.filter(row => row.date > today).map(row => ({ date: row.date, employee_id: row.employee_id, task_type_id: row.new_task_type_id, is_manual: false }));
       if (futureAssignments.length) { const result = await supabase.from('daily_assignments').upsert(futureAssignments, { onConflict: 'date,employee_id' }); if (result.error) throw result.error; }
       setMessage(`Imported ${historyRows.length} history rows and ${leaveRows.length} leave rows. Previous imported records in this date range were replaced.`);
