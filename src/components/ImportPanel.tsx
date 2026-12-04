@@ -52,7 +52,7 @@ async function parseWorkbook(file: File): Promise<WorkbookData> {
     dates.add(date);
     header.slice(1).forEach((headerCode, index) => {
       const value = row[index + 1];
-      const matchingEmployee = employees.find(employee => employeeInitials(employee.name) === headerCode.toUpperCase() || normalizedName(employee.name) === normalizedName(headerCode));
+      const matchingEmployee = employees.find(employee => employeeInitials(employee.name) === headerCode.toUpperCase() || employeeInitials(employee.name) === employeeInitials(headerCode) || normalizedName(employee.name) === normalizedName(headerCode));
       const employeeCode = matchingEmployee?.code;
       if (employeeCode && value !== null && value !== undefined && String(value).trim()) cells.push({ date, code: employeeCode, value: String(value).trim() });
     });
