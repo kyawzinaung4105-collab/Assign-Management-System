@@ -1,0 +1,145 @@
+import { useMemo, useState } from 'react';
+import { CheckCircle2, FileSpreadsheet, Loader2, Upload } from 'lucide-react';
+import * as XLSX from 'xlsx';
+import { supabase } from '@/lib/supabase';
+import type { Employee, TaskType } from '@/types';
+
+const TASK_COLORS: Record<string, string> = {
+  Inbound: '#3B82F6', Recall: '#F97316', Post: '#22C55E', 'Loan&Saving': '#A855F7',
+  Collection: '#0EA5E9', Check: '#14B8A6', Overdue: '#EF4444', Miss: '#F59E0B', Month: '#6366F1', Weekend: '#64748B',
+};
+
+interface ImportPanelProps { employees: Employee[]; taskTypes: TaskType[]; onRefetch: () => void }
+interface EmployeeRow { code: string; name: string; active: boolean }
+interface HistoryCell { date: string; code: string; value: string }
+interface WorkbookData { employees: EmployeeRow[]; cells: HistoryCell[]; dates: string[] }
+
+function sqlDate(value: unknown): string | null {
+  if (typeof value === 'number') {
+    const parsed = XLSX.SSF.parse_date_code(value);
+    if (!parsed) return null;
+    return `${parsed.y}-${String(parsed.m).padStart(2, '0')}-${String(parsed.d).padStart(2, '0')}`;
+  }
+  const text = String(value ?? '').trim();
+  if (!text) return null;
+  const parsed = new Date(text);
+  if (Number.isNaN(parsed.getTime())) return null;
+  return `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, '0')}-${String(parsed.getDate()).padStart(2, '0')}`;
+}
+
+async function parseWorkbook(file: File): Promise<WorkbookData> {
+  const workbook = XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: true });
+  const employeeSheet = workbook.Sheets['Employee Codes'];
+  const historySheet = workbook.Sheets['Assignment History'];
+  if (!employeeSheet || !historySheet) throw new Error('The workbook must contain Employee Codes and Assignment History sheets.');
+  const employeeRows = XLSX.utils.sheet_to_json<(string | number | boolean | null)[]>(employeeSheet, { header: 1, raw: true });
+  const employees = employeeRows.slice(1).filter(row => row[0] && row[1]).map(row => ({ code: String(row[0]).trim(), name: String(row[1]).trim(), active: String(row[2] ?? 'Yes').toLowerCase() === 'yes' }));
+  const historyRows = XLSX.utils.sheet_to_json<(string | number | Date | null)[]>(historySheet, { header: 1, raw: true });
+  const header = historyRows[0]?.map(value => String(value ?? '').trim()) ?? [];
+  const cells: HistoryCell[] = [];
+  const dates = new Set<string>();
+  for (const row of historyRows.slice(1)) {
+    const date = sqlDate(row[0]);
+    if (!date) continue;
+    dates.add(date);
+    header.slice(1).forEach((code, index) => {
+      const value = row[index + 1];
+      if (code && value !== null && value !== undefined && String(value).trim()) cells.push({ date, code, value: String(value).trim() });
+    });
+  }
+  if (employees.length === 0 || cells.length === 0) throw new Error('No importable employee or assignment rows were found.');
+  return { employees, cells, dates: [...dates].sort() };
+}
+
+export default function ImportPanel({ employees, taskTypes, onRefetch }: ImportPanelProps) {
+  const [data, setData] = useState<WorkbookData | null>(null);
+  const [fileName, setFileName] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+  const [done, setDone] = useState(false);
+
+  const summary = useMemo(() => {
+    if (!data) return null;
+    const leave = data.cells.filter(cell => cell.value.toLowerCase() === 'leave').length;
+    return { employees: data.employees.length, cells: data.cells.length, leave, assignments: data.cells.length - leave, from: data.dates[0], to: data.dates[data.dates.length - 1] };
+  }, [data]);
+
+  const handleFile = async (file?: File) => {
+    if (!file) return;
+    setLoading(true); setError(''); setMessage(''); setDone(false);
+    try { setData(await parseWorkbook(file)); setFileName(file.name); }
+    catch (e) { setData(null); setFileName(''); setError(e instanceof Error ? e.message : 'Could not read this workbook.'); }
+    finally { setLoading(false); }
+  };
+
+  const importWorkbook = async () => {
+    if (!data) return;
+    setLoading(true); setError(''); setMessage(''); setDone(false);
+    try {
+      const currentEmployees = [...employees];
+      const employeeIds = new Map<string, string>();
+      for (const row of data.employees) {
+        let existing = currentEmployees.find(employee => employee.employee_code === row.code || employee.name === row.name);
+        let isNewEmployee = false;
+        if (existing) {
+          const result = await supabase.from('employees').update({ employee_code: row.code, name: row.name, is_active: row.active }).eq('id', existing.id).select('*').single();
+          if (result.error) throw result.error;
+          existing = result.data;
+        } else {
+          const result = await supabase.from('employees').insert({ employee_code: row.code, name: row.name, is_active: row.active, sort_order: currentEmployees.length }).select('*').single();
+          if (result.error) throw result.error;
+          existing = result.data;
+          isNewEmployee = true;
+        }
+        if (!existing) throw new Error(`Could not resolve employee ${row.name}.`);
+        if (isNewEmployee) currentEmployees.push(existing);
+        employeeIds.set(row.code, existing.id);
+      }
+
+      const currentTasks = [...taskTypes];
+      const taskNames = [...new Set(data.cells.filter(cell => cell.value.toLowerCase() !== 'leave').map(cell => cell.value))];
+      for (const name of taskNames) {
+        if (currentTasks.some(task => task.name.toLowerCase() === name.toLowerCase())) continue;
+        const result = await supabase.from('task_types').insert({ name, color: TASK_COLORS[name] ?? '#64748B', sort_order: currentTasks.length }).select('*').single();
+        if (result.error) throw result.error;
+        currentTasks.push(result.data);
+      }
+      const taskIds = new Map(currentTasks.map(task => [task.name.toLowerCase(), task.id]));
+      const historyRows = data.cells.filter(cell => cell.value.toLowerCase() !== 'leave').flatMap(cell => {
+        const employeeId = employeeIds.get(cell.code);
+        const taskId = taskIds.get(cell.value.toLowerCase());
+        return employeeId && taskId ? [{ date: cell.date, employee_id: employeeId, previous_task_type_id: null, new_task_type_id: taskId, source: 'import' as const, reason: `Imported from ${fileName}` }] : [];
+      });
+      const existingHistory = historyRows.length ? await supabase.from('assignment_history').select('date, employee_id, new_task_type_id, source').eq('source', 'import').gte('date', data.dates[0]).lte('date', data.dates[data.dates.length - 1]) : { data: [], error: null };
+      if (existingHistory.error) throw existingHistory.error;
+      const historyKey = new Set((existingHistory.data ?? []).map(row => `${row.date}|${row.employee_id}|${row.new_task_type_id}`));
+      const newHistoryRows = historyRows.filter(row => !historyKey.has(`${row.date}|${row.employee_id}|${row.new_task_type_id}`));
+      if (newHistoryRows.length) { const result = await supabase.from('assignment_history').insert(newHistoryRows); if (result.error) throw result.error; }
+
+      const leaveRows = data.cells.filter(cell => cell.value.toLowerCase() === 'leave').flatMap(cell => {
+        const employeeId = employeeIds.get(cell.code);
+        return employeeId ? [{ employee_id: employeeId, date: cell.date, leave_type: 'Leave', leave_category: 'Casual Leave', duration: 'Full', half_day: null }] : [];
+      });
+      if (leaveRows.length) { const result = await supabase.from('leave_entries').upsert(leaveRows, { onConflict: 'employee_id,date' }); if (result.error) throw result.error; }
+
+      const today = new Date().toISOString().slice(0, 10);
+      const futureAssignments = historyRows.filter(row => row.date > today).map(row => ({ date: row.date, employee_id: row.employee_id, task_type_id: row.new_task_type_id, is_manual: false }));
+      if (futureAssignments.length) { const result = await supabase.from('daily_assignments').upsert(futureAssignments, { onConflict: 'date,employee_id' }); if (result.error) throw result.error; }
+      setMessage(`Imported ${newHistoryRows.length} new history rows and ${leaveRows.length} leave rows. Existing duplicate rows were skipped.`);
+      setDone(true); onRefetch();
+    } catch (e) { setError(e instanceof Error ? e.message : 'Import failed.'); }
+    finally { setLoading(false); }
+  };
+
+  return (
+    <div className="mx-auto max-w-4xl space-y-6 p-6">
+      <div><h2 className="text-lg font-bold text-slate-800 mb-1">Import Excel history</h2><p className="text-sm text-slate-500">Upload the assignment_history_import_template workbook. Preview it first, then import employees, task history, and leave records into Supabase.</p></div>
+      <label className="flex min-h-40 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-white p-8 text-center transition-colors hover:border-slate-500 hover:bg-slate-50"><input type="file" accept=".xlsx,.xls" className="hidden" onChange={event => handleFile(event.target.files?.[0])} /><FileSpreadsheet size={32} className="mb-3 text-slate-500" /><span className="text-sm font-semibold text-slate-700">Choose Excel file</span><span className="mt-1 text-xs text-slate-400">.xlsx or .xls · Employee Codes + Assignment History sheets</span>{fileName && <span className="mt-3 rounded bg-slate-100 px-3 py-1 text-xs text-slate-600">{fileName}</span>}</label>
+      {loading && <div className="flex items-center gap-2 rounded-lg bg-slate-100 p-3 text-sm text-slate-600"><Loader2 size={16} className="animate-spin" />Working...</div>}
+      {summary && <section className="rounded-xl border border-slate-200 bg-white p-5"><h3 className="mb-4 text-sm font-semibold text-slate-700">Import preview</h3><div className="grid grid-cols-2 gap-3 sm:grid-cols-5">{[['Employees', summary.employees], ['History rows', summary.cells], ['Assignments', summary.assignments], ['Leave rows', summary.leave], ['Date range', `${summary.from} → ${summary.to}`]].map(([label, value]) => <div key={String(label)} className="rounded-lg bg-slate-50 p-3"><p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">{label}</p><p className="mt-1 text-sm font-semibold text-slate-700">{value}</p></div>)}</div><p className="mt-4 text-xs leading-5 text-slate-500">Leave values become Leave records. Other values become assignment history. Completed dates are imported as history; future dates can also appear on the schedule.</p><button onClick={importWorkbook} disabled={loading || done} className="mt-5 flex items-center gap-2 rounded-lg bg-slate-800 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-slate-700 disabled:opacity-50"><Upload size={15} />{done ? 'Imported' : 'Import to database'}</button></section>}
+      {message && <p className="flex items-center gap-2 rounded-lg bg-green-50 p-3 text-sm text-green-700"><CheckCircle2 size={16} />{message}</p>}
+      {error && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-600">{error}</p>}
+    </div>
+  );
+}

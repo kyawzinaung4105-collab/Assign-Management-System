@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Users, Tag, CalendarX, Calendar, LayoutGrid, Settings2, PanelLeft, Clock3, CircleHelp, FileBarChart2, type LucideIcon } from 'lucide-react';
+import { Users, Tag, CalendarX, Calendar, LayoutGrid, Settings2, PanelLeft, Clock3, CircleHelp, FileBarChart2, FileSpreadsheet, type LucideIcon } from 'lucide-react';
 import { isSupabaseConfigured } from '@/lib/supabase';
 import { useScheduleData } from '@/hooks/useScheduleData';
 import { getWeekStart, addDays } from '@/utils/dateUtils';
@@ -9,6 +9,7 @@ import TaskTypesPanel from '@/components/TaskTypesPanel';
 import HolidaysPanel from '@/components/HolidaysPanel';
 import LeavePanel from '@/components/LeavePanel';
 import ReportPanel from '@/components/ReportPanel';
+import ImportPanel from '@/components/ImportPanel';
 import type { TabKey } from '@/types';
 
 const NAV_ITEMS: { key: TabKey; label: string; caption: string; icon: LucideIcon }[] = [
@@ -18,6 +19,7 @@ const NAV_ITEMS: { key: TabKey; label: string; caption: string; icon: LucideIcon
   { key: 'leave', label: 'Leave & training', caption: 'Availability', icon: Calendar },
   { key: 'holidays', label: 'Holidays', caption: 'Calendar exceptions', icon: CalendarX },
   { key: 'reports', label: 'Reports', caption: 'Saved assignments', icon: FileBarChart2 },
+  { key: 'import', label: 'Import Excel', caption: 'Load history', icon: FileSpreadsheet },
 ];
 
 export default function App() {
@@ -119,6 +121,7 @@ export default function App() {
             {tab === 'tasks' && <div className="overflow-y-auto"><TaskTypesPanel taskTypes={taskTypes} onRefetch={refetch} /></div>}
             {tab === 'holidays' && <div className="overflow-y-auto"><HolidaysPanel holidays={holidays} onRefetch={refetch} /></div>}
             {tab === 'reports' && <div className="overflow-y-auto"><ReportPanel employees={employees} taskTypes={taskTypes} /></div>}
+            {tab === 'import' && <div className="overflow-y-auto"><ImportPanel employees={employees} taskTypes={taskTypes} onRefetch={refetch} /></div>}
           </div>
         </main>
       </div>
