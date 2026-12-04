@@ -12,7 +12,7 @@ const TASK_COLORS: Record<string, string> = {
 interface ImportPanelProps { employees: Employee[]; taskTypes: TaskType[]; onRefetch: () => void }
 interface EmployeeRow { code: string; name: string; active: boolean }
 interface HistoryCell { date: string; code: string; value: string }
-interface WorkbookData { employees: EmployeeRow[]; cells: HistoryCell[]; dates: string[] }
+interface WorkbookData { employees: EmployeeRow[]; cells: HistoryCell[]; dates: string[]; mappingIssues: string[] }
 
 function sqlDate(value: unknown): string | null {
   if (typeof value === 'number') {
@@ -46,19 +46,27 @@ async function parseWorkbook(file: File): Promise<WorkbookData> {
   const header = historyRows[0]?.map(value => String(value ?? '').trim()) ?? [];
   const cells: HistoryCell[] = [];
   const dates = new Set<string>();
+  const mappingIssues: string[] = [];
+  const headerCodes = header.slice(1).filter(Boolean);
+  const headerEmployeeCodes = new Map<string, string>();
+  for (const headerCode of headerCodes) {
+    const matches = employees.filter(employee => employeeInitials(employee.name) === headerCode.toUpperCase() || employeeInitials(employee.name) === employeeInitials(headerCode) || normalizedName(employee.name) === normalizedName(headerCode));
+    if (matches.length === 0) mappingIssues.push(`မတွေ့ပါ: “${headerCode}” — Employee Codes sheet ထဲက နာမည်နဲ့ ကိုက်အောင်ပြင်ပါ။`);
+    else if (matches.length > 1) mappingIssues.push(`ထပ်နေပါသည်: “${headerCode}” — ${matches.map(employee => employee.name).join(', ')}`);
+    else headerEmployeeCodes.set(headerCode, matches[0].code);
+  }
   for (const row of historyRows.slice(1)) {
     const date = sqlDate(row[0]);
     if (!date) continue;
     dates.add(date);
     header.slice(1).forEach((headerCode, index) => {
       const value = row[index + 1];
-      const matchingEmployee = employees.find(employee => employeeInitials(employee.name) === headerCode.toUpperCase() || employeeInitials(employee.name) === employeeInitials(headerCode) || normalizedName(employee.name) === normalizedName(headerCode));
-      const employeeCode = matchingEmployee?.code;
+      const employeeCode = headerEmployeeCodes.get(headerCode);
       if (employeeCode && value !== null && value !== undefined && String(value).trim()) cells.push({ date, code: employeeCode, value: String(value).trim() });
     });
   }
   if (employees.length === 0 || cells.length === 0) throw new Error('No importable employee or assignment rows were found.');
-  return { employees, cells, dates: [...dates].sort() };
+  return { employees, cells, dates: [...dates].sort(), mappingIssues: [...new Set(mappingIssues)] };
 }
 
 export default function ImportPanel({ employees, taskTypes, onRefetch }: ImportPanelProps) {
@@ -74,6 +82,7 @@ export default function ImportPanel({ employees, taskTypes, onRefetch }: ImportP
     const leave = data.cells.filter(cell => cell.value.toLowerCase() === 'leave').length;
     return { employees: data.employees.length, cells: data.cells.length, leave, assignments: data.cells.length - leave, from: data.dates[0], to: data.dates[data.dates.length - 1] };
   }, [data]);
+  const mappingIssues = data?.mappingIssues ?? [];
 
   const handleFile = async (file?: File) => {
     if (!file) return;
@@ -147,7 +156,7 @@ export default function ImportPanel({ employees, taskTypes, onRefetch }: ImportP
       <div><h2 className="text-lg font-bold text-slate-800 mb-1">Import Excel history</h2><p className="text-sm text-slate-500">Upload the assignment_history_import_template workbook. Preview it first, then import employees, task history, and leave records into Supabase.</p></div>
       <label className="flex min-h-40 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-white p-8 text-center transition-colors hover:border-slate-500 hover:bg-slate-50"><input type="file" accept=".xlsx,.xls" className="hidden" onChange={event => handleFile(event.target.files?.[0])} /><FileSpreadsheet size={32} className="mb-3 text-slate-500" /><span className="text-sm font-semibold text-slate-700">Choose Excel file</span><span className="mt-1 text-xs text-slate-400">.xlsx or .xls · Employee Codes + Assignment History sheets</span>{fileName && <span className="mt-3 rounded bg-slate-100 px-3 py-1 text-xs text-slate-600">{fileName}</span>}</label>
       {loading && <div className="flex items-center gap-2 rounded-lg bg-slate-100 p-3 text-sm text-slate-600"><Loader2 size={16} className="animate-spin" />Working...</div>}
-      {summary && <section className="rounded-xl border border-slate-200 bg-white p-5"><h3 className="mb-4 text-sm font-semibold text-slate-700">Import preview</h3><div className="grid grid-cols-2 gap-3 sm:grid-cols-5">{[['Employees', summary.employees], ['History rows', summary.cells], ['Assignments', summary.assignments], ['Leave rows', summary.leave], ['Date range', `${summary.from} → ${summary.to}`]].map(([label, value]) => <div key={String(label)} className="rounded-lg bg-slate-50 p-3"><p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">{label}</p><p className="mt-1 text-sm font-semibold text-slate-700">{value}</p></div>)}</div><p className="mt-4 text-xs leading-5 text-slate-500">Leave values become Leave records. Other values become assignment history. Completed dates are imported as history; future dates can also appear on the schedule.</p><button onClick={importWorkbook} disabled={loading || done} className="mt-5 flex items-center gap-2 rounded-lg bg-slate-800 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-slate-700 disabled:opacity-50"><Upload size={15} />{done ? 'Imported' : 'Import to database'}</button></section>}
+      {summary && <section className="rounded-xl border border-slate-200 bg-white p-5"><h3 className="mb-4 text-sm font-semibold text-slate-700">Import preview</h3><div className="grid grid-cols-2 gap-3 sm:grid-cols-5">{[['Employees', summary.employees], ['History rows', summary.cells], ['Assignments', summary.assignments], ['Leave rows', summary.leave], ['Date range', `${summary.from} → ${summary.to}`]].map(([label, value]) => <div key={String(label)} className="rounded-lg bg-slate-50 p-3"><p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">{label}</p><p className="mt-1 text-sm font-semibold text-slate-700">{value}</p></div>)}</div>{mappingIssues.length > 0 && <div className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3"><p className="text-sm font-semibold text-red-700">Employee name mapping မမှန်ပါ။ Excel ကိုပြင်ပြီး ပြန်ရွေးပါ။</p><ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-red-600">{mappingIssues.map(issue => <li key={issue}>{issue}</li>)}</ul></div>}<p className="mt-4 text-xs leading-5 text-slate-500">Leave values become Leave records. Other values become assignment history. Completed dates are imported as history; future dates can also appear on the schedule.</p><button onClick={importWorkbook} disabled={loading || done || mappingIssues.length > 0} className="mt-5 flex items-center gap-2 rounded-lg bg-slate-800 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-slate-700 disabled:opacity-50"><Upload size={15} />{done ? 'Imported' : mappingIssues.length > 0 ? 'Fix name mapping first' : 'Import to database'}</button></section>}
       {message && <p className="flex items-center gap-2 rounded-lg bg-green-50 p-3 text-sm text-green-700"><CheckCircle2 size={16} />{message}</p>}
       {error && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-600">{error}</p>}
     </div>
