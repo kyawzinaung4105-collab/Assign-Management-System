@@ -2,7 +2,8 @@
 # Add task types found in historical assignment data
 
 Collection, Check, Overdue, Miss, Month, and Weekend are confirmed task types.
-Leave remains a leave/status value.
+All listed historical values except Leave are task/call types.
+Leave is a leave category and should be imported into leave records, not task_types.
 */
 
 INSERT INTO task_types (name, color, is_active, sort_order)
