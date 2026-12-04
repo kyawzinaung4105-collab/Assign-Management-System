@@ -69,7 +69,15 @@ export default function ScheduleGrid({ employees, taskTypes, leaveEntries, holid
 
   const handleAutoAssignDate = async (date: string) => {
     setAssigning(date);
-    const results = autoAssignDate(date, activeEmployees, activeTasks, leaveEntries, assignments, callPlans, holidays);
+    const { error: clearError } = await supabase.from('daily_assignments').delete().eq('date', date).eq('is_manual', false);
+    if (clearError) {
+      console.error(clearError);
+      setAssigning(null);
+      onRefetch();
+      return;
+    }
+    const assignmentsForGeneration = assignments.filter(assignment => assignment.date !== date || assignment.is_manual);
+    const results = autoAssignDate(date, activeEmployees, activeTasks, leaveEntries, assignmentsForGeneration, callPlans, holidays);
     if (results.length > 0) {
       const { error } = await supabase.from('daily_assignments').upsert(
         results.map(result => ({ date, employee_id: result.employeeId, task_type_id: result.taskTypeId, is_manual: false })),
