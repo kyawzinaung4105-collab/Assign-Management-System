@@ -3,6 +3,7 @@ import { CheckCircle2, FileSpreadsheet, Loader2, Upload } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { supabase } from '@/lib/supabase';
 import type { Employee, TaskType } from '@/types';
+import { PLANNER_START_DATE } from '@/config/planner';
 
 const TASK_COLORS: Record<string, string> = {
   Inbound: '#3B82F6', Recall: '#F97316', Post: '#22C55E', 'Loan&Saving': '#A855F7',
@@ -46,6 +47,7 @@ async function parseWorkbook(file: File): Promise<WorkbookData> {
   const header = historyRows[0]?.map(value => String(value ?? '').trim()) ?? [];
   const cells: HistoryCell[] = [];
   const dates = new Set<string>();
+  const preStartDates = new Set<string>();
   const mappingIssues: string[] = [];
   const headerCodes = header.slice(1).filter(Boolean);
   const headerEmployeeCodes = new Map<string, string>();
@@ -58,12 +60,16 @@ async function parseWorkbook(file: File): Promise<WorkbookData> {
   for (const row of historyRows.slice(1)) {
     const date = sqlDate(row[0]);
     if (!date) continue;
+    if (date < PLANNER_START_DATE) preStartDates.add(date);
     dates.add(date);
     header.slice(1).forEach((headerCode, index) => {
       const value = row[index + 1];
       const employeeCode = headerEmployeeCodes.get(headerCode);
       if (employeeCode && value !== null && value !== undefined && String(value).trim()) cells.push({ date, code: employeeCode, value: String(value).trim() });
     });
+  }
+  if (preStartDates.size > 0) {
+    throw new Error(`This planner starts on ${PLANNER_START_DATE}. Remove pre-start dates from the workbook: ${[...preStartDates].sort().join(', ')}`);
   }
   if (employees.length === 0 || cells.length === 0) throw new Error('No importable employee or assignment rows were found.');
   return { employees, cells, dates: [...dates].sort(), mappingIssues: [...new Set(mappingIssues)] };
@@ -158,7 +164,7 @@ export default function ImportPanel({ employees, taskTypes, onRefetch }: ImportP
 
   return (
     <div className="mx-auto max-w-4xl space-y-6 p-6">
-      <div><h2 className="text-lg font-bold text-slate-800 mb-1">Import Excel history</h2><p className="text-sm text-slate-500">Upload the assignment_history_import_template workbook. Preview it first, then import employees, task history, and leave records into Supabase.</p></div>
+      <div><h2 className="text-lg font-bold text-slate-800 mb-1">Import 2027 plan data</h2><p className="text-sm text-slate-500">Upload the workbook to add 2027-and-later assignment data. Pre-2027 history is rejected so the fresh-start rule cannot be bypassed accidentally.</p></div>
       <label className="flex min-h-40 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-white p-8 text-center transition-colors hover:border-slate-500 hover:bg-slate-50"><input type="file" accept=".xlsx,.xls" className="hidden" onChange={event => handleFile(event.target.files?.[0])} /><FileSpreadsheet size={32} className="mb-3 text-slate-500" /><span className="text-sm font-semibold text-slate-700">Choose Excel file</span><span className="mt-1 text-xs text-slate-400">.xlsx or .xls · Employee Codes + Assignment History sheets</span>{fileName && <span className="mt-3 rounded bg-slate-100 px-3 py-1 text-xs text-slate-600">{fileName}</span>}</label>
       {loading && <div className="flex items-center gap-2 rounded-lg bg-slate-100 p-3 text-sm text-slate-600"><Loader2 size={16} className="animate-spin" />Working...</div>}
       {summary && <section className="rounded-xl border border-slate-200 bg-white p-5"><h3 className="mb-4 text-sm font-semibold text-slate-700">Import preview</h3><div className="grid grid-cols-2 gap-3 sm:grid-cols-5">{[['Employees', summary.employees], ['History rows', summary.cells], ['Assignments', summary.assignments], ['Leave rows', summary.leave], ['Date range', `${summary.from} → ${summary.to}`]].map(([label, value]) => <div key={String(label)} className="rounded-lg bg-slate-50 p-3"><p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">{label}</p><p className="mt-1 text-sm font-semibold text-slate-700">{value}</p></div>)}</div>{mappingIssues.length > 0 && <div className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3"><p className="text-sm font-semibold text-red-700">Employee name mapping မမှန်ပါ။ Excel ကိုပြင်ပြီး ပြန်ရွေးပါ။</p><ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-red-600">{mappingIssues.map(issue => <li key={issue}>{issue}</li>)}</ul></div>}<p className="mt-4 text-xs leading-5 text-slate-500">Leave values become Leave records. Other values become assignment history. Completed dates are imported as history; future dates can also appear on the schedule.</p><button onClick={importWorkbook} disabled={loading || done || mappingIssues.length > 0} className="mt-5 flex items-center gap-2 rounded-lg bg-slate-800 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-slate-700 disabled:opacity-50"><Upload size={15} />{done ? 'Imported' : mappingIssues.length > 0 ? 'Fix name mapping first' : 'Import to database'}</button></section>}

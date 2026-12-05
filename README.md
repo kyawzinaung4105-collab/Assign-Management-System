@@ -27,6 +27,14 @@ Vercel should detect this as a Vite project. If settings need to be entered manu
 
 The project has no server-side API routes. Database reads and writes go directly from the browser to Supabase.
 
+## 2027 clean start policy
+
+The planner starts at `2027-01-01`, configured in `src/config/planner.ts`. Assignment generation ignores all dates before that value. The migration `supabase/migrations/20261205100000_clean_start_2027.sql` clears old assignments, imported assignment history, leave rows, call plans, and holidays while preserving employees and task types.
+
+`Weekend` is a normal task/call type in this application. It does not mean Saturday or Sunday is closed. A date is skipped only when it is explicitly present in `public_holidays`.
+
+The clean-start migration is intentionally destructive. Apply it only to the Supabase project that is being reset for this planner. Future assignment history is retained as an audit trail after the reset; the old 2026 history is not used for balancing.
+
 ## Local development
 
 ```sh

@@ -1,7 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 import type { Employee, TaskType, LeaveEntry, PublicHoliday, DailyAssignment, DailyCallPlan } from '@/types';
-import { toDateStr, addDays } from '@/utils/dateUtils';
+import { toDateStr } from '@/utils/dateUtils';
+import { PLANNER_START_DATE } from '@/config/planner';
 
 export interface ScheduleData {
   employees: Employee[];
@@ -25,7 +26,7 @@ export function useScheduleData(rangeStart: Date, rangeEnd: Date): ScheduleData 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const historyStart = toDateStr(addDays(rangeStart, -180));
+  const historyStart = PLANNER_START_DATE;
   const startStr = toDateStr(rangeStart);
   const endStr = toDateStr(rangeEnd);
 
