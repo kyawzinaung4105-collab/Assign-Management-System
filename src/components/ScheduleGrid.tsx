@@ -54,10 +54,19 @@ export default function ScheduleGrid({ employees, taskTypes, leaveEntries, holid
   const assignmentMap = new Map<string, DailyAssignment>();
   const taskMap = new Map(taskTypes.map(task => [task.id, task]));
   const callPlanMap = new Map<string, DailyCallPlan[]>();
+  const visibleDateKeys = new Set(dates.map(date => toDateStr(date)));
+  const halfDayKeys = new Set(leaveEntries.filter(leave => leave.duration === 'Half').map(leave => `${leave.date}__${leave.employee_id}`));
 
   for (const leave of leaveEntries) leaveMap.set(`${leave.date}__${leave.employee_id}`, leave);
   for (const assignment of assignments) assignmentMap.set(`${assignment.date}__${assignment.employee_id}`, assignment);
   for (const plan of callPlans) callPlanMap.set(plan.date, [...(callPlanMap.get(plan.date) ?? []), plan]);
+  const weeklyCounts = activeEmployees.map(employee => ({
+    employee,
+    counts: activeTasks.map(task => ({
+      task,
+      count: assignments.filter(assignment => assignment.employee_id === employee.id && assignment.task_type_id === task.id && visibleDateKeys.has(assignment.date) && !halfDayKeys.has(`${assignment.date}__${employee.id}`)).length,
+    })).filter(item => item.count > 0),
+  }));
 
   const isDateFullyAssigned = (date: string) => {
     if (isWeekend(parseLocalDate(date)) || holidayMap.has(date)) return true;
@@ -166,6 +175,7 @@ export default function ScheduleGrid({ employees, taskTypes, leaveEntries, holid
             </table>}
           </div>
           <div className="px-5 py-3 border-t border-[#eee8df] flex flex-wrap items-center gap-3 text-[10px] text-[#8d918e]">{activeTasks.slice(0, 5).map(task => <span key={task.id} className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-full" style={{ background: task.color }} />{task.name}</span>)}<span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-[#f27d70]" />Leave</span><span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-[#eab65f]" />Training</span><span className="ml-auto">M = manual</span></div>
+          <div className="border-t border-[#eee8df] px-5 py-4"><div className="flex items-center justify-between"><div><h4 className="text-sm font-semibold text-[#343b40]">Weekly task frequency</h4><p className="mt-1 text-[10px] text-[#9b9b96]">Counts for this 7-day view; half-day leave assignments are not counted.</p></div><span className="text-[10px] text-[#9b9b96]">{shortDate(dates[0])} — {shortDate(dates[6])}</span></div><div className="mt-3 overflow-x-auto"><table className="w-full min-w-[620px] border-collapse"><thead><tr className="border-b border-[#eee8df] text-left"><th className="py-2 pr-4 text-[9px] font-bold uppercase tracking-[0.14em] text-[#a0968b]">Staff</th><th className="py-2 text-[9px] font-bold uppercase tracking-[0.14em] text-[#a0968b]">Tasks completed this week</th></tr></thead><tbody>{weeklyCounts.map(({ employee, counts }) => <tr key={employee.id} className="border-b border-[#f0ebe4] last:border-0"><td className="py-2 pr-4 text-xs font-semibold text-[#30373d]">{employee.name}</td><td className="py-2 text-xs text-[#555d62]">{counts.length === 0 ? '—' : counts.map(({ task, count }) => <span key={task.id} className="mr-3 inline-flex items-center gap-1"><span className="h-1.5 w-1.5 rounded-full" style={{ background: task.color }} />{task.name} <strong>{count}</strong></span>)}</td></tr>)}</tbody></table></div></div>
         </section>
 
         <aside className="space-y-4">

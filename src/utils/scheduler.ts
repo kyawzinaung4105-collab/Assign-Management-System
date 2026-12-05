@@ -36,6 +36,7 @@ export function autoAssignDate(
   const totalCounts: Record<string, number> = {};
   const lastTask: Record<string, string | null> = {};
   const lastDate: Record<string, string | null> = {};
+  const halfDayLeaveKeys = new Set(leaveEntries.filter(entry => entry.duration === 'Half').map(entry => `${entry.date}|${entry.employee_id}`));
   for (const employee of available) {
     taskCounts[employee.id] = {};
     monthTaskCounts[employee.id] = {};
@@ -58,6 +59,7 @@ export function autoAssignDate(
   for (const assignment of existingAssignments) {
     if (assignment.date >= date) continue;
     if (!taskCounts[assignment.employee_id]) continue;
+    if (halfDayLeaveKeys.has(`${assignment.date}|${assignment.employee_id}`)) continue;
     totalCounts[assignment.employee_id]++;
     if (taskCounts[assignment.employee_id][assignment.task_type_id] !== undefined) taskCounts[assignment.employee_id][assignment.task_type_id]++;
     if (monthTaskCounts[assignment.employee_id][assignment.task_type_id] !== undefined && assignment.date.slice(0, 7) === monthKey) monthTaskCounts[assignment.employee_id][assignment.task_type_id]++;
