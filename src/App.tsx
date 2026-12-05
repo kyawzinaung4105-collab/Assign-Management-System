@@ -34,7 +34,7 @@ export default function App() {
     return () => window.clearInterval(timer);
   }, []);
 
-  const { employees, taskTypes, leaveEntries, holidays, assignments, callPlans, loading, error, refetch } =
+  const { employees, taskTypes, leaveEntries, holidays, workingSaturdays, assignments, callPlans, loading, error, refetch } =
     useScheduleData(rangeStart, rangeEnd);
 
   const activeNav = NAV_ITEMS.find(item => item.key === tab) ?? NAV_ITEMS[0];
@@ -122,11 +122,11 @@ export default function App() {
 
             {error && <div className="mb-4 p-3 bg-[#fff0ed] border border-[#f6c7bd] rounded-lg text-sm text-[#a7463b]">We could not load the latest planning data. {error}</div>}
 
-            {tab === 'schedule' && <ScheduleGrid employees={employees} taskTypes={taskTypes} leaveEntries={leaveEntries} holidays={holidays} assignments={assignments} callPlans={callPlans} loading={loading} onRefetch={refetch} />}
+            {tab === 'schedule' && <ScheduleGrid employees={employees} taskTypes={taskTypes} leaveEntries={leaveEntries} holidays={holidays} workingSaturdays={workingSaturdays} assignments={assignments} callPlans={callPlans} loading={loading} onRefetch={refetch} />}
             {tab === 'leave' && <div className="overflow-y-auto"><LeavePanel employees={employees} leaveEntries={leaveEntries} onRefetch={refetch} /></div>}
             {tab === 'employees' && <div className="overflow-y-auto"><EmployeesPanel employees={employees} onRefetch={refetch} /></div>}
             {tab === 'tasks' && <div className="overflow-y-auto"><TaskTypesPanel taskTypes={taskTypes} onRefetch={refetch} /></div>}
-            {tab === 'holidays' && <div className="overflow-y-auto"><HolidaysPanel holidays={holidays} onRefetch={refetch} /></div>}
+            {tab === 'holidays' && <div className="overflow-y-auto"><HolidaysPanel holidays={holidays} workingSaturdays={workingSaturdays} onRefetch={refetch} /></div>}
             {tab === 'reports' && <div className="overflow-y-auto"><ReportPanel employees={employees} taskTypes={taskTypes} /></div>}
             {tab === 'import' && <div className="overflow-y-auto"><ImportPanel employees={employees} taskTypes={taskTypes} onRefetch={refetch} /></div>}
           </div>

@@ -1,4 +1,4 @@
-import type { Employee, TaskType, LeaveEntry, DailyAssignment, DailyCallPlan, PublicHoliday } from '@/types';
+import type { Employee, TaskType, LeaveEntry, DailyAssignment, DailyCallPlan, PublicHoliday, WorkingSaturday } from '@/types';
 import { PLANNER_START_DATE } from '@/config/planner';
 
 export interface AssignResult {
@@ -45,11 +45,12 @@ export function autoAssignDate(
   existingAssignments: DailyAssignment[],
   callPlans: DailyCallPlan[],
   holidays: PublicHoliday[],
+  workingSaturdays: WorkingSaturday[] = [],
   startDate = PLANNER_START_DATE,
 ): AssignResult[] {
-  // Do not infer office closure from a task named “Weekend”. Only explicit
-  // public-holiday rows close a date; Weekend remains an assignable call type.
-  if (date < startDate || holidays.some(holiday => holiday.date === date)) return [];
+  const isSaturday = localDate(date).getDay() === 6;
+  const isWorkingSaturday = workingSaturdays.some(item => item.date === date);
+  if (date < startDate || holidays.some(holiday => holiday.date === date) || (isSaturday && !isWorkingSaturday)) return [];
 
   const fullDayLeaveIds = new Set(
     leaveEntries
