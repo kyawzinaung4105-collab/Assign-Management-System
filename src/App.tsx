@@ -11,6 +11,7 @@ import LeavePanel from '@/components/LeavePanel';
 import ReportPanel from '@/components/ReportPanel';
 import ImportPanel from '@/components/ImportPanel';
 import type { TabKey } from '@/types';
+import { PLANNER_START_DATE } from '@/config/planner';
 
 const NAV_ITEMS: { key: TabKey; label: string; caption: string; icon: LucideIcon }[] = [
   { key: 'schedule', label: 'Assignment plan', caption: 'Planning desk', icon: LayoutGrid },
@@ -24,7 +25,7 @@ const NAV_ITEMS: { key: TabKey; label: string; caption: string; icon: LucideIcon
 
 export default function App() {
   const [tab, setTab] = useState<TabKey>('schedule');
-  const rangeStart = getWeekStart(new Date());
+  const rangeStart = getWeekStart(new Date(Math.max(new Date().getTime(), new Date(`${PLANNER_START_DATE}T00:00:00`).getTime())));
   const rangeEnd = addDays(rangeStart, 90);
 
   const { employees, taskTypes, leaveEntries, holidays, assignments, callPlans, loading, error, refetch } =

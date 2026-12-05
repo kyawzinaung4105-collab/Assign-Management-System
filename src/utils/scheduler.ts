@@ -1,8 +1,40 @@
 import type { Employee, TaskType, LeaveEntry, DailyAssignment, DailyCallPlan, PublicHoliday } from '@/types';
+import { PLANNER_START_DATE } from '@/config/planner';
 
 export interface AssignResult {
   employeeId: string;
   taskTypeId: string;
+}
+
+interface Candidate {
+  employeeId: string;
+  taskTypeId: string;
+  totalLoad: number;
+  sameTaskLoad: number;
+  weeklyTaskLoad: number;
+  daysSinceLastAssignment: number;
+  sortOrder: number;
+}
+
+function localDate(date: string): Date {
+  return new Date(`${date}T00:00:00`);
+}
+
+function dateDistance(from: string, to: string): number {
+  return Math.max(0, Math.round((localDate(to).getTime() - localDate(from).getTime()) / 86_400_000));
+}
+
+function compareCandidates(a: Candidate, b: Candidate): number {
+  // The order is the published policy: spread total work first, then repeat
+  // the same task as little as possible, then use recent task frequency,
+  // then give the stable roster order the final deterministic tie-break.
+  return a.totalLoad - b.totalLoad
+    || a.sameTaskLoad - b.sameTaskLoad
+    || a.weeklyTaskLoad - b.weeklyTaskLoad
+    || b.daysSinceLastAssignment - a.daysSinceLastAssignment
+    || a.sortOrder - b.sortOrder
+    || a.employeeId.localeCompare(b.employeeId)
+    || a.taskTypeId.localeCompare(b.taskTypeId);
 }
 
 export function autoAssignDate(
@@ -13,94 +45,98 @@ export function autoAssignDate(
   existingAssignments: DailyAssignment[],
   callPlans: DailyCallPlan[],
   holidays: PublicHoliday[],
+  startDate = PLANNER_START_DATE,
 ): AssignResult[] {
-  const dateObj = new Date(date + 'T00:00:00');
-  if (dateObj.getDay() === 0 || dateObj.getDay() === 6) return [];
-  if (holidays.some(holiday => holiday.date === date)) return [];
+  // Do not infer office closure from a task named “Weekend”. Only explicit
+  // public-holiday rows close a date; Weekend remains an assignable call type.
+  if (date < startDate || holidays.some(holiday => holiday.date === date)) return [];
 
   const fullDayLeaveIds = new Set(
-    leaveEntries.filter(entry => entry.date === date && entry.duration === 'Full').map(entry => entry.employee_id)
+    leaveEntries
+      .filter(entry => entry.date === date && entry.duration === 'Full')
+      .map(entry => entry.employee_id),
   );
   const plannedForDate = callPlans.filter(plan => plan.date === date);
   const plannedTaskIds = new Set(plannedForDate.map(plan => plan.task_type_id));
-  const activeTasks = taskTypes.filter(task => task.is_active && plannedTaskIds.has(task.id)).sort((a, b) => a.sort_order - b.sort_order);
+  const activeTasks = taskTypes
+    .filter(task => task.is_active && plannedTaskIds.has(task.id))
+    .sort((a, b) => a.sort_order - b.sort_order || a.id.localeCompare(b.id));
   if (activeTasks.length === 0) return [];
 
-  const alreadyAssignedIds = new Set(existingAssignments.filter(assignment => assignment.date === date).map(assignment => assignment.employee_id));
-  const available = employees.filter(employee => employee.is_active && !fullDayLeaveIds.has(employee.id) && !alreadyAssignedIds.has(employee.id));
+  const alreadyAssignedIds = new Set(
+    existingAssignments
+      .filter(assignment => assignment.date === date)
+      .map(assignment => assignment.employee_id),
+  );
+  const available = employees
+    .filter(employee => employee.is_active && !fullDayLeaveIds.has(employee.id) && !alreadyAssignedIds.has(employee.id))
+    .sort((a, b) => a.sort_order - b.sort_order || a.id.localeCompare(b.id));
   if (available.length === 0) return [];
 
-  const taskCounts: Record<string, Record<string, number>> = {};
-  const monthTaskCounts: Record<string, Record<string, number>> = {};
-  const weekTaskCounts: Record<string, Record<string, number>> = {};
-  const totalCounts: Record<string, number> = {};
-  const lastTask: Record<string, string | null> = {};
-  const lastDate: Record<string, string | null> = {};
-  const halfDayLeaveKeys = new Set(leaveEntries.filter(entry => entry.duration === 'Half').map(entry => `${entry.date}|${entry.employee_id}`));
+  const countByEmployee = new Map<string, { total: number; byTask: Map<string, number>; byWeekTask: Map<string, number>; lastDate: string | null }>();
   for (const employee of available) {
-    taskCounts[employee.id] = {};
-    monthTaskCounts[employee.id] = {};
-    weekTaskCounts[employee.id] = {};
-    totalCounts[employee.id] = 0;
-    lastTask[employee.id] = null;
-    lastDate[employee.id] = null;
-    for (const task of activeTasks) {
-      taskCounts[employee.id][task.id] = 0;
-      monthTaskCounts[employee.id][task.id] = 0;
-      weekTaskCounts[employee.id][task.id] = 0;
-    }
-  }
-  const monthKey = date.slice(0, 7);
-  const weekStart = new Date(dateObj);
-  const dayOfWeek = weekStart.getDay();
-  weekStart.setDate(weekStart.getDate() - (dayOfWeek === 0 ? 6 : dayOfWeek - 1));
-  weekStart.setHours(0, 0, 0, 0);
-  const weekStartTime = weekStart.getTime();
-  for (const assignment of existingAssignments) {
-    if (assignment.date >= date) continue;
-    if (!taskCounts[assignment.employee_id]) continue;
-    if (halfDayLeaveKeys.has(`${assignment.date}|${assignment.employee_id}`)) continue;
-    totalCounts[assignment.employee_id]++;
-    if (taskCounts[assignment.employee_id][assignment.task_type_id] !== undefined) taskCounts[assignment.employee_id][assignment.task_type_id]++;
-    if (monthTaskCounts[assignment.employee_id][assignment.task_type_id] !== undefined && assignment.date.slice(0, 7) === monthKey) monthTaskCounts[assignment.employee_id][assignment.task_type_id]++;
-    if (weekTaskCounts[assignment.employee_id][assignment.task_type_id] !== undefined && new Date(`${assignment.date}T00:00:00`).getTime() >= weekStartTime) weekTaskCounts[assignment.employee_id][assignment.task_type_id]++;
-    if (!lastDate[assignment.employee_id] || assignment.date > lastDate[assignment.employee_id]!) {
-      lastDate[assignment.employee_id] = assignment.date;
-      lastTask[assignment.employee_id] = assignment.task_type_id;
-    }
+    countByEmployee.set(employee.id, { total: 0, byTask: new Map(), byWeekTask: new Map(), lastDate: null });
   }
 
-  const remainingSlots: Record<string, number> = {};
-  for (const task of activeTasks) remainingSlots[task.id] = Math.max(0, plannedForDate.find(plan => plan.task_type_id === task.id)?.headcount ?? 1);
+  const targetWeekStart = localDate(date);
+  const dayOfWeek = targetWeekStart.getDay();
+  targetWeekStart.setDate(targetWeekStart.getDate() - (dayOfWeek === 0 ? 6 : dayOfWeek - 1));
+  const weekStart = `${targetWeekStart.getFullYear()}-${String(targetWeekStart.getMonth() + 1).padStart(2, '0')}-${String(targetWeekStart.getDate()).padStart(2, '0')}`;
+
+  for (const assignment of existingAssignments) {
+    if (assignment.date < startDate || assignment.date >= date) continue;
+    const counts = countByEmployee.get(assignment.employee_id);
+    if (!counts) continue;
+    counts.total += 1;
+    counts.byTask.set(assignment.task_type_id, (counts.byTask.get(assignment.task_type_id) ?? 0) + 1);
+    if (assignment.date >= weekStart) {
+      counts.byWeekTask.set(assignment.task_type_id, (counts.byWeekTask.get(assignment.task_type_id) ?? 0) + 1);
+    }
+    if (!counts.lastDate || assignment.date > counts.lastDate) counts.lastDate = assignment.date;
+  }
+
+  const remainingSlots = new Map(
+    activeTasks.map(task => [
+      task.id,
+      Math.max(0, plannedForDate.find(plan => plan.task_type_id === task.id)?.headcount ?? 1),
+    ]),
+  );
   const assignedToday = new Set<string>();
   const results: AssignResult[] = [];
-  const targetDate = dateObj.getTime();
-  const daysSince = (employeeId: string) => lastDate[employeeId] ? Math.max(0, Math.round((targetDate - new Date(`${lastDate[employeeId]}T00:00:00`).getTime()) / 86400000)) : 999;
 
-  while (results.length < available.length && Object.values(remainingSlots).some(slot => slot > 0)) {
-    let best: { employeeId: string; taskTypeId: string; score: number } | null = null;
+  while (results.length < available.length && [...remainingSlots.values()].some(slot => slot > 0)) {
+    const candidates: Candidate[] = [];
     for (const employee of available) {
       if (assignedToday.has(employee.id)) continue;
+      const counts = countByEmployee.get(employee.id)!;
       for (const task of activeTasks) {
-        if (remainingSlots[task.id] <= 0) continue;
-        const taskName = task.name.toLowerCase();
-        const rotationMultiplier = taskName === 'inbound' || taskName === 'post' ? 2 : 1;
-        const repeatedTaskPenalty = taskCounts[employee.id][task.id] * 40;
-        const monthlyPenalty = monthTaskCounts[employee.id][task.id] * 180 * rotationMultiplier;
-        const weeklyPenalty = weekTaskCounts[employee.id][task.id] * 260 * rotationMultiplier;
-        const consecutivePenalty = lastTask[employee.id] === task.id ? 35 : 0;
-        const recentAssignmentPenalty = Math.max(0, 7 - daysSince(employee.id)) * 3;
-        const workloadPenalty = totalCounts[employee.id] * 0.25;
-        const score = repeatedTaskPenalty + monthlyPenalty + weeklyPenalty + consecutivePenalty + recentAssignmentPenalty + workloadPenalty;
-        if (!best || score < best.score || (score === best.score && employee.sort_order < (available.find(candidate => candidate.id === best!.employeeId)?.sort_order ?? Number.MAX_SAFE_INTEGER))) {
-          best = { employeeId: employee.id, taskTypeId: task.id, score };
-        }
+        if ((remainingSlots.get(task.id) ?? 0) <= 0) continue;
+        candidates.push({
+          employeeId: employee.id,
+          taskTypeId: task.id,
+          totalLoad: counts.total,
+          sameTaskLoad: counts.byTask.get(task.id) ?? 0,
+          weeklyTaskLoad: counts.byWeekTask.get(task.id) ?? 0,
+          daysSinceLastAssignment: counts.lastDate ? dateDistance(counts.lastDate, date) : Number.MAX_SAFE_INTEGER,
+          sortOrder: employee.sort_order,
+        });
       }
     }
-    if (!best) break;
-    assignedToday.add(best.employeeId);
-    remainingSlots[best.taskTypeId]--;
-    results.push({ employeeId: best.employeeId, taskTypeId: best.taskTypeId });
+    if (candidates.length === 0) break;
+    candidates.sort(compareCandidates);
+    const selected = candidates[0];
+    assignedToday.add(selected.employeeId);
+    remainingSlots.set(selected.taskTypeId, (remainingSlots.get(selected.taskTypeId) ?? 0) - 1);
+    results.push({ employeeId: selected.employeeId, taskTypeId: selected.taskTypeId });
+
+    // Include assignments made earlier in this same date in the state. This
+    // keeps the allocator correct when the requested headcount is > 1.
+    const selectedCounts = countByEmployee.get(selected.employeeId)!;
+    selectedCounts.total += 1;
+    selectedCounts.byTask.set(selected.taskTypeId, (selectedCounts.byTask.get(selected.taskTypeId) ?? 0) + 1);
+    selectedCounts.byWeekTask.set(selected.taskTypeId, (selectedCounts.byWeekTask.get(selected.taskTypeId) ?? 0) + 1);
+    selectedCounts.lastDate = date;
   }
+
   return results;
 }
