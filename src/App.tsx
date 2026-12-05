@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Users, Tag, CalendarX, Calendar, LayoutGrid, Settings2, PanelLeft, Clock3, CircleHelp, FileBarChart2, FileSpreadsheet, type LucideIcon } from 'lucide-react';
 import { isSupabaseConfigured } from '@/lib/supabase';
 import { useScheduleData } from '@/hooks/useScheduleData';
-import { getWeekStart, addDays } from '@/utils/dateUtils';
+import { addDays } from '@/utils/dateUtils';
 import ScheduleGrid from '@/components/ScheduleGrid';
 import EmployeesPanel from '@/components/EmployeesPanel';
 import TaskTypesPanel from '@/components/TaskTypesPanel';
@@ -25,7 +25,7 @@ const NAV_ITEMS: { key: TabKey; label: string; caption: string; icon: LucideIcon
 
 export default function App() {
   const [tab, setTab] = useState<TabKey>('schedule');
-  const rangeStart = getWeekStart(new Date(Math.max(new Date().getTime(), new Date(`${PLANNER_START_DATE}T00:00:00`).getTime())));
+  const rangeStart = new Date(Math.max(new Date().getTime(), new Date(`${PLANNER_START_DATE}T00:00:00`).getTime()));
   const rangeEnd = addDays(rangeStart, 90);
 
   const { employees, taskTypes, leaveEntries, holidays, assignments, callPlans, loading, error, refetch } =
@@ -108,7 +108,7 @@ export default function App() {
           <div className="px-4 py-5 sm:px-6 lg:px-8 lg:py-7 max-w-[1500px] mx-auto">
             <div className="flex items-end justify-between mb-5">
               <div>
-                <p className="text-[10px] uppercase tracking-[0.2em] text-[#9b8879] font-bold">Operations / December 2026</p>
+                <p className="text-[10px] uppercase tracking-[0.2em] text-[#9b8879] font-bold">Operations / {rangeStart.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</p>
                 <h2 className="mt-1 text-2xl sm:text-[30px] leading-tight tracking-[-0.03em] font-semibold text-[#20252b]">{activeNav.label}</h2>
               </div>
               {tab !== 'schedule' && <p className="hidden sm:block text-xs text-[#8c8984]">Manage the details behind your daily plan</p>}

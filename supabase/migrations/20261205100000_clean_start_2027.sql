@@ -9,9 +9,15 @@
   Supabase project selected for this planner.
 */
 
+BEGIN;
+
+-- Only schedule state is removed. employees and task_types are intentionally
+-- not listed, so the roster and all task definitions (including Weekend) stay.
 TRUNCATE TABLE
   assignment_history,
   daily_assignments,
   daily_call_plans,
   leave_entries,
   public_holidays;
+
+COMMIT;

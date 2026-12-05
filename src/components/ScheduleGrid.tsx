@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ArrowRight, CalendarClock, ChevronLeft, ChevronRight, CircleAlert, Pencil, PhoneCall, RefreshCw, Sparkles } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { autoAssignDate } from '@/utils/scheduler';
-import { toDateStr, getDatesInRange, getWeekStart, addDays, getDayName, parseLocalDate, isLockedDate } from '@/utils/dateUtils';
+import { toDateStr, getDatesInRange, addDays, getDayName, parseLocalDate, isLockedDate } from '@/utils/dateUtils';
 import type { Employee, TaskType, LeaveEntry, PublicHoliday, DailyAssignment, DailyCallPlan } from '@/types';
 import AssignOverrideModal from './AssignOverrideModal';
 import CallPlanModal from './CallPlanModal';
@@ -49,7 +49,8 @@ export default function ScheduleGrid({ employees, taskTypes, leaveEntries, holid
   const [planningDate, setPlanningDate] = useState(toDateStr(new Date(Math.max(new Date().getTime(), parseLocalDate(PLANNER_START_DATE).getTime()))));
   const [frequencyPeriod, setFrequencyPeriod] = useState<'week' | 'month'>('week');
 
-  const weekStart = addDays(getWeekStart(new Date(Math.max(new Date().getTime(), parseLocalDate(PLANNER_START_DATE).getTime()))), weekOffset * 7);
+  const plannerStart = parseLocalDate(PLANNER_START_DATE);
+  const weekStart = addDays(plannerStart, Math.max(0, weekOffset) * 7);
   const dates = getDatesInRange(weekStart, addDays(weekStart, 6));
   const frequencyMonthAnchor = dates[3];
   const frequencyStart = frequencyPeriod === 'week' ? weekStart : new Date(frequencyMonthAnchor.getFullYear(), frequencyMonthAnchor.getMonth(), 1);
@@ -85,6 +86,11 @@ export default function ScheduleGrid({ employees, taskTypes, leaveEntries, holid
 
   const handleAutoAssignDate = async (date: string) => {
     setAssigning(date);
+    if (date < PLANNER_START_DATE || holidayMap.has(date)) {
+      setAssigning(null);
+      return;
+    }
+    const previousAutomatic = assignments.filter(assignment => assignment.date === date && !assignment.is_manual);
     const { error: clearError } = await supabase.from('daily_assignments').delete().eq('date', date).eq('is_manual', false);
     if (clearError) {
       console.error(clearError);
@@ -100,14 +106,20 @@ export default function ScheduleGrid({ employees, taskTypes, leaveEntries, holid
         { onConflict: 'date,employee_id' }
       );
       if (error) console.error(error);
-      else await supabase.from('assignment_history').insert(results.map(result => ({
-        date,
-        employee_id: result.employeeId,
-        previous_task_type_id: null,
-        new_task_type_id: result.taskTypeId,
-        source: 'automatic' as const,
-        reason: null,
-      })));
+      else {
+        const previousByEmployee = new Map(previousAutomatic.map(assignment => [assignment.employee_id, assignment.task_type_id]));
+        const changedResults = results.filter(result => previousByEmployee.get(result.employeeId) !== result.taskTypeId);
+        if (changedResults.length > 0) {
+          await supabase.from('assignment_history').insert(changedResults.map(result => ({
+            date,
+            employee_id: result.employeeId,
+            previous_task_type_id: previousByEmployee.get(result.employeeId) ?? null,
+            new_task_type_id: result.taskTypeId,
+            source: 'automatic' as const,
+            reason: null,
+          })));
+        }
+      }
     }
     setAssigning(null);
     onRefetch();
@@ -171,7 +183,7 @@ export default function ScheduleGrid({ employees, taskTypes, leaveEntries, holid
             <p className="mt-2 text-xs text-[#8b8d8c]">Set the calls first, then generate a balanced plan from your history.</p>
           </div>
           <div className="flex flex-col sm:flex-row sm:items-end gap-3">
-            <label className="text-[10px] font-semibold text-[#8b8d8c] uppercase tracking-wider">Planning date<div className="mt-1 flex items-center gap-2 bg-[#f6f3ee] border border-[#e4ded5] rounded-lg px-3 py-2 text-sm text-[#444b51] normal-case tracking-normal"><CalendarClock size={14} className="text-[#8d969d]" /><input type="date" min={toDateStr(addDays(new Date(), 1))} value={planningDate} onChange={event => setPlanningDate(event.target.value)} className="bg-transparent outline-none text-xs" /></div></label>
+            <label className="text-[10px] font-semibold text-[#8b8d8c] uppercase tracking-wider">Planning date<div className="mt-1 flex items-center gap-2 bg-[#f6f3ee] border border-[#e4ded5] rounded-lg px-3 py-2 text-sm text-[#444b51] normal-case tracking-normal"><CalendarClock size={14} className="text-[#8d969d]" /><input type="date" min={toDateStr(new Date(Math.max(addDays(new Date(), 1).getTime(), plannerStart.getTime())))} value={planningDate} onChange={event => setPlanningDate(event.target.value)} className="bg-transparent outline-none text-xs" /></div></label>
             <button onClick={() => setCallPlanDate(planningDate)} disabled={isLockedDate(planningDate)} className="h-10 px-3.5 rounded-lg border border-[#ded7ce] bg-white text-xs font-semibold text-[#535a60] hover:border-[#aaa198] transition-colors disabled:cursor-not-allowed disabled:opacity-40"><PhoneCall size={13} className="inline mr-1.5" />Plan calls</button>
             <button onClick={handleTomorrowAction} disabled={assigning !== null} className="h-10 px-4 rounded-lg bg-[#eb6e60] text-white text-xs font-bold hover:bg-[#d95e51] shadow-[0_5px_12px_rgba(220,96,82,0.2)] transition-colors disabled:opacity-60"><Sparkles size={13} className="inline mr-1.5" />{hasNextPlan ? (assigning === nextRunString ? 'Generating...' : 'Generate tomorrow') : 'Plan tomorrow'}</button>
           </div>
@@ -182,7 +194,7 @@ export default function ScheduleGrid({ employees, taskTypes, leaveEntries, holid
         <section className="bg-[#fffdfa] border border-[#e5ded4] rounded-2xl overflow-hidden shadow-[0_12px_35px_rgba(62,47,33,0.05)] min-w-0">
           <div className="px-5 sm:px-6 pt-5 pb-4 flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-[#eee8df]">
             <div><p className="text-[9px] uppercase tracking-[0.18em] font-bold text-[#9a8c7f]">7-day view</p><h3 className="mt-1 text-lg font-semibold tracking-[-0.02em] text-[#252b30]">Roster overview</h3><p className="text-xs text-[#969896] mt-1">Auto route work while keeping assignments balanced</p></div>
-            <div className="flex items-center gap-2 self-start sm:self-auto"><button onClick={() => setWeekOffset(offset => offset - 1)} className="p-2 rounded-md border border-[#e6dfd6] text-[#7e858a] hover:bg-[#f6f2ec] transition-colors"><ChevronLeft size={15} /></button><span className="text-xs text-[#72797d] min-w-[115px] text-center">{shortDate(dates[0])} — {shortDate(dates[6])}</span><button onClick={() => setWeekOffset(offset => offset + 1)} className="p-2 rounded-md border border-[#e6dfd6] text-[#7e858a] hover:bg-[#f6f2ec] transition-colors"><ChevronRight size={15} /></button><button onClick={() => setWeekOffset(0)} className="p-2 rounded-md text-[#7e858a] hover:bg-[#f6f2ec] transition-colors" title="Current week"><RefreshCw size={14} /></button><button onClick={handleAutoAssignAll} disabled={assigning !== null} className="flex items-center gap-1.5 rounded-md bg-[#252f3c] px-3 py-2 text-[10px] font-bold text-white hover:bg-[#1b2531] disabled:opacity-50"><Sparkles size={12} />{assigning === 'all' ? 'Generating...' : 'Generate week'}</button></div>
+              <div className="flex items-center gap-2 self-start sm:self-auto"><button onClick={() => setWeekOffset(offset => Math.max(0, offset - 1))} disabled={weekOffset <= 0} className="p-2 rounded-md border border-[#e6dfd6] text-[#7e858a] hover:bg-[#f6f2ec] transition-colors disabled:cursor-not-allowed disabled:opacity-40"><ChevronLeft size={15} /></button><span className="text-xs text-[#72797d] min-w-[115px] text-center">{shortDate(dates[0])} — {shortDate(dates[6])}</span><button onClick={() => setWeekOffset(offset => offset + 1)} className="p-2 rounded-md border border-[#e6dfd6] text-[#7e858a] hover:bg-[#f6f2ec] transition-colors"><ChevronRight size={15} /></button><button onClick={() => setWeekOffset(0)} className="p-2 rounded-md text-[#7e858a] hover:bg-[#f6f2ec] transition-colors" title="Planner start"><RefreshCw size={14} /></button><button onClick={handleAutoAssignAll} disabled={assigning !== null} className="flex items-center gap-1.5 rounded-md bg-[#252f3c] px-3 py-2 text-[10px] font-bold text-white hover:bg-[#1b2531] disabled:opacity-50"><Sparkles size={12} />{assigning === 'all' ? 'Generating...' : 'Generate week'}</button></div>
           </div>
 
           <div className="overflow-x-auto">
