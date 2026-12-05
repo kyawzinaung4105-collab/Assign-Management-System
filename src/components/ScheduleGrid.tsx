@@ -48,8 +48,9 @@ export default function ScheduleGrid({ employees, taskTypes, leaveEntries, holid
 
   const weekStart = addDays(getWeekStart(new Date()), weekOffset * 7);
   const dates = getDatesInRange(weekStart, addDays(weekStart, 6));
-  const frequencyStart = frequencyPeriod === 'week' ? weekStart : new Date(weekStart.getFullYear(), weekStart.getMonth(), 1);
-  const frequencyEnd = frequencyPeriod === 'week' ? addDays(weekStart, 6) : new Date(weekStart.getFullYear(), weekStart.getMonth() + 1, 0);
+  const frequencyMonthAnchor = dates[3];
+  const frequencyStart = frequencyPeriod === 'week' ? weekStart : new Date(frequencyMonthAnchor.getFullYear(), frequencyMonthAnchor.getMonth(), 1);
+  const frequencyEnd = frequencyPeriod === 'week' ? addDays(weekStart, 6) : new Date(frequencyMonthAnchor.getFullYear(), frequencyMonthAnchor.getMonth() + 1, 0);
   const frequencyDateKeys = new Set(getDatesInRange(frequencyStart, frequencyEnd).map(date => toDateStr(date)));
   const activeEmployees = employees.filter(employee => employee.is_active);
   const activeTasks = taskTypes.filter(task => task.is_active);
