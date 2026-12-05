@@ -145,7 +145,7 @@ export default function ImportPanel({ employees, taskTypes, onRefetch }: ImportP
 
       const existingAssignments = await supabase.from('daily_assignments').select('date, employee_id, is_manual').gte('date', data.dates[0]).lte('date', data.dates[data.dates.length - 1]);
       if (existingAssignments.error) throw existingAssignments.error;
-      const manualKeys = new Set((existingAssignments.data ?? []).filter(row => row.is_manual).map(row => `${row.date}|${row.employee_id}`));
+      const manualKeys = new Set((existingAssignments.data ?? []).filter(row => row.is_manual && row.date > today).map(row => `${row.date}|${row.employee_id}`));
       const importedAssignments = historyRows
         .filter(row => !manualKeys.has(`${row.date}|${row.employee_id}`))
         .map(row => ({ date: row.date, employee_id: row.employee_id, task_type_id: row.new_task_type_id, is_manual: row.date <= today }));
