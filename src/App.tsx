@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Users, Tag, CalendarX, Calendar, LayoutGrid, Settings2, PanelLeft, Clock3, CircleHelp, FileBarChart2, FileSpreadsheet, type LucideIcon } from 'lucide-react';
 import { isSupabaseConfigured } from '@/lib/supabase';
 import { useScheduleData } from '@/hooks/useScheduleData';
@@ -24,8 +24,14 @@ const NAV_ITEMS: { key: TabKey; label: string; caption: string; icon: LucideIcon
 
 export default function App() {
   const [tab, setTab] = useState<TabKey>('schedule');
+  const [now, setNow] = useState(() => new Date());
   const rangeStart = getWeekStart(new Date());
   const rangeEnd = addDays(rangeStart, 90);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(new Date()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const { employees, taskTypes, leaveEntries, holidays, assignments, callPlans, loading, error, refetch } =
     useScheduleData(rangeStart, rangeEnd);
@@ -65,7 +71,7 @@ export default function App() {
           </div>
           <div className="min-w-0">
             <h1 className="font-bold text-sm sm:text-base tracking-tight truncate">Staff Assignment Planner</h1>
-            <p className="text-[11px] text-white/50 flex items-center gap-1.5"><span>Not published</span><span>•</span><Clock3 size={10} />4:40 PM</p>
+            <p className="text-[11px] text-white/50 flex items-center gap-1.5"><span>Not published</span><span>•</span><Clock3 size={10} />{now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}</p>
           </div>
         </div>
         <button className="bg-[#faf9f6] text-[#252525] px-3.5 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-white transition-colors">
@@ -107,7 +113,7 @@ export default function App() {
           <div className="px-4 py-5 sm:px-6 lg:px-8 lg:py-7 max-w-[1500px] mx-auto">
             <div className="flex items-end justify-between mb-5">
               <div>
-                <p className="text-[10px] uppercase tracking-[0.2em] text-[#9b8879] font-bold">Operations / December 2026</p>
+                <p className="text-[10px] uppercase tracking-[0.2em] text-[#9b8879] font-bold">Operations / {now.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</p>
                 <h2 className="mt-1 text-2xl sm:text-[30px] leading-tight tracking-[-0.03em] font-semibold text-[#20252b]">{activeNav.label}</h2>
               </div>
               {tab !== 'schedule' && <p className="hidden sm:block text-xs text-[#8c8984]">Manage the details behind your daily plan</p>}
