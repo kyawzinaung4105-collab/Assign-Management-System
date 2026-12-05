@@ -31,21 +31,37 @@ export function autoAssignDate(
   if (available.length === 0) return [];
 
   const taskCounts: Record<string, Record<string, number>> = {};
+  const monthTaskCounts: Record<string, Record<string, number>> = {};
+  const weekTaskCounts: Record<string, Record<string, number>> = {};
   const totalCounts: Record<string, number> = {};
   const lastTask: Record<string, string | null> = {};
   const lastDate: Record<string, string | null> = {};
   for (const employee of available) {
     taskCounts[employee.id] = {};
+    monthTaskCounts[employee.id] = {};
+    weekTaskCounts[employee.id] = {};
     totalCounts[employee.id] = 0;
     lastTask[employee.id] = null;
     lastDate[employee.id] = null;
-    for (const task of activeTasks) taskCounts[employee.id][task.id] = 0;
+    for (const task of activeTasks) {
+      taskCounts[employee.id][task.id] = 0;
+      monthTaskCounts[employee.id][task.id] = 0;
+      weekTaskCounts[employee.id][task.id] = 0;
+    }
   }
+  const monthKey = date.slice(0, 7);
+  const weekStart = new Date(dateObj);
+  const dayOfWeek = weekStart.getDay();
+  weekStart.setDate(weekStart.getDate() - (dayOfWeek === 0 ? 6 : dayOfWeek - 1));
+  weekStart.setHours(0, 0, 0, 0);
+  const weekStartTime = weekStart.getTime();
   for (const assignment of existingAssignments) {
     if (assignment.date >= date) continue;
     if (!taskCounts[assignment.employee_id]) continue;
     totalCounts[assignment.employee_id]++;
     if (taskCounts[assignment.employee_id][assignment.task_type_id] !== undefined) taskCounts[assignment.employee_id][assignment.task_type_id]++;
+    if (monthTaskCounts[assignment.employee_id][assignment.task_type_id] !== undefined && assignment.date.slice(0, 7) === monthKey) monthTaskCounts[assignment.employee_id][assignment.task_type_id]++;
+    if (weekTaskCounts[assignment.employee_id][assignment.task_type_id] !== undefined && new Date(`${assignment.date}T00:00:00`).getTime() >= weekStartTime) weekTaskCounts[assignment.employee_id][assignment.task_type_id]++;
     if (!lastDate[assignment.employee_id] || assignment.date > lastDate[assignment.employee_id]!) {
       lastDate[assignment.employee_id] = assignment.date;
       lastTask[assignment.employee_id] = assignment.task_type_id;
@@ -65,11 +81,15 @@ export function autoAssignDate(
       if (assignedToday.has(employee.id)) continue;
       for (const task of activeTasks) {
         if (remainingSlots[task.id] <= 0) continue;
-        const repeatedTaskPenalty = taskCounts[employee.id][task.id] * 100;
+        const taskName = task.name.toLowerCase();
+        const rotationMultiplier = taskName === 'inbound' || taskName === 'post' ? 2 : 1;
+        const repeatedTaskPenalty = taskCounts[employee.id][task.id] * 40;
+        const monthlyPenalty = monthTaskCounts[employee.id][task.id] * 180 * rotationMultiplier;
+        const weeklyPenalty = weekTaskCounts[employee.id][task.id] * 260 * rotationMultiplier;
         const consecutivePenalty = lastTask[employee.id] === task.id ? 35 : 0;
         const recentAssignmentPenalty = Math.max(0, 7 - daysSince(employee.id)) * 3;
         const workloadPenalty = totalCounts[employee.id] * 0.25;
-        const score = repeatedTaskPenalty + consecutivePenalty + recentAssignmentPenalty + workloadPenalty;
+        const score = repeatedTaskPenalty + monthlyPenalty + weeklyPenalty + consecutivePenalty + recentAssignmentPenalty + workloadPenalty;
         if (!best || score < best.score || (score === best.score && employee.sort_order < (available.find(candidate => candidate.id === best!.employeeId)?.sort_order ?? Number.MAX_SAFE_INTEGER))) {
           best = { employeeId: employee.id, taskTypeId: task.id, score };
         }
