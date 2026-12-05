@@ -30,35 +30,55 @@ export function autoAssignDate(
   const available = employees.filter(employee => employee.is_active && !fullDayLeaveIds.has(employee.id) && !alreadyAssignedIds.has(employee.id));
   if (available.length === 0) return [];
 
-  const counts: Record<string, Record<string, number>> = {};
+  const taskCounts: Record<string, Record<string, number>> = {};
+  const totalCounts: Record<string, number> = {};
+  const lastTask: Record<string, string | null> = {};
+  const lastDate: Record<string, string | null> = {};
   for (const employee of available) {
-    counts[employee.id] = {};
-    for (const task of activeTasks) counts[employee.id][task.id] = 0;
+    taskCounts[employee.id] = {};
+    totalCounts[employee.id] = 0;
+    lastTask[employee.id] = null;
+    lastDate[employee.id] = null;
+    for (const task of activeTasks) taskCounts[employee.id][task.id] = 0;
   }
   for (const assignment of existingAssignments) {
-    if (assignment.date === date || !counts[assignment.employee_id]) continue;
-    if (counts[assignment.employee_id][assignment.task_type_id] !== undefined) counts[assignment.employee_id][assignment.task_type_id]++;
+    if (assignment.date >= date) continue;
+    if (!taskCounts[assignment.employee_id]) continue;
+    totalCounts[assignment.employee_id]++;
+    if (taskCounts[assignment.employee_id][assignment.task_type_id] !== undefined) taskCounts[assignment.employee_id][assignment.task_type_id]++;
+    if (!lastDate[assignment.employee_id] || assignment.date > lastDate[assignment.employee_id]!) {
+      lastDate[assignment.employee_id] = assignment.date;
+      lastTask[assignment.employee_id] = assignment.task_type_id;
+    }
   }
 
-  const todayTaskCounts: Record<string, number> = {};
-  for (const task of activeTasks) todayTaskCounts[task.id] = 0;
   const remainingSlots: Record<string, number> = {};
-  for (const task of activeTasks) {
-    remainingSlots[task.id] = Math.max(0, plannedForDate.find(plan => plan.task_type_id === task.id)?.headcount ?? 1);
-  }
-
+  for (const task of activeTasks) remainingSlots[task.id] = Math.max(0, plannedForDate.find(plan => plan.task_type_id === task.id)?.headcount ?? 1);
+  const assignedToday = new Set<string>();
   const results: AssignResult[] = [];
-  for (const employee of available) {
-    const eligibleTasks = activeTasks.filter(task => remainingSlots[task.id] > 0);
-    if (eligibleTasks.length === 0) break;
-    const selectedTask = eligibleTasks.reduce((best, task) => {
-      const bestScore = (counts[employee.id][best.id] * 10) + todayTaskCounts[best.id];
-      const taskScore = (counts[employee.id][task.id] * 10) + todayTaskCounts[task.id];
-      return taskScore < bestScore ? task : best;
-    });
-    todayTaskCounts[selectedTask.id]++;
-    remainingSlots[selectedTask.id]--;
-    results.push({ employeeId: employee.id, taskTypeId: selectedTask.id });
+  const targetDate = dateObj.getTime();
+  const daysSince = (employeeId: string) => lastDate[employeeId] ? Math.max(0, Math.round((targetDate - new Date(`${lastDate[employeeId]}T00:00:00`).getTime()) / 86400000)) : 999;
+
+  while (results.length < available.length && Object.values(remainingSlots).some(slot => slot > 0)) {
+    let best: { employeeId: string; taskTypeId: string; score: number } | null = null;
+    for (const employee of available) {
+      if (assignedToday.has(employee.id)) continue;
+      for (const task of activeTasks) {
+        if (remainingSlots[task.id] <= 0) continue;
+        const repeatedTaskPenalty = taskCounts[employee.id][task.id] * 100;
+        const consecutivePenalty = lastTask[employee.id] === task.id ? 35 : 0;
+        const recentAssignmentPenalty = Math.max(0, 7 - daysSince(employee.id)) * 3;
+        const workloadPenalty = totalCounts[employee.id] * 0.25;
+        const score = repeatedTaskPenalty + consecutivePenalty + recentAssignmentPenalty + workloadPenalty;
+        if (!best || score < best.score || (score === best.score && employee.sort_order < (available.find(candidate => candidate.id === best!.employeeId)?.sort_order ?? Number.MAX_SAFE_INTEGER))) {
+          best = { employeeId: employee.id, taskTypeId: task.id, score };
+        }
+      }
+    }
+    if (!best) break;
+    assignedToday.add(best.employeeId);
+    remainingSlots[best.taskTypeId]--;
+    results.push({ employeeId: best.employeeId, taskTypeId: best.taskTypeId });
   }
   return results;
 }
