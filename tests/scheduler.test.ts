@@ -1,0 +1,103 @@
+import assert from 'node:assert/strict';
+import { autoAssignDate } from '../src/utils/scheduler.ts';
+import type {
+  DailyAssignment,
+  DailyCallPlan,
+  Employee,
+  LeaveEntry,
+  PublicHoliday,
+  TaskType,
+  WorkingSaturday,
+} from '../src/types/index.ts';
+
+const employees: Employee[] = [
+  { id: 'e1', employee_code: 'E1', name: 'One', is_active: true, sort_order: 1 },
+  { id: 'e2', employee_code: 'E2', name: 'Two', is_active: true, sort_order: 2 },
+  { id: 'e3', employee_code: 'E3', name: 'Three', is_active: true, sort_order: 3 },
+  { id: 'inactive', employee_code: 'E0', name: 'Inactive', is_active: false, sort_order: 0 },
+];
+
+const tasks: TaskType[] = [
+  { id: 't1', name: 'Inbound', color: '#111111', is_active: true, sort_order: 1 },
+  { id: 't2', name: 'Recall', color: '#222222', is_active: true, sort_order: 2 },
+  { id: 'off', name: 'Inactive task', color: '#333333', is_active: false, sort_order: 0 },
+];
+
+const plan = (date: string, task_type_id: string, headcount = 1): DailyCallPlan => ({
+  id: `${date}-${task_type_id}`,
+  date,
+  task_type_id,
+  headcount,
+});
+
+const assignment = (date: string, employee_id: string, task_type_id: string, is_manual = false): DailyAssignment => ({
+  id: `${date}-${employee_id}`,
+  date,
+  employee_id,
+  task_type_id,
+  is_manual,
+});
+
+const leave = (date: string, employee_id: string, duration: 'Full' | 'Half' = 'Full'): LeaveEntry => ({
+  id: `${date}-${employee_id}`,
+  date,
+  employee_id,
+  leave_type: 'Leave',
+  leave_category: null,
+  duration,
+  half_day: duration === 'Half' ? 'Morning' : null,
+});
+
+const holiday = (date: string): PublicHoliday => ({ id: date, date, name: 'Holiday' });
+const workingSaturday = (date: string): WorkingSaturday => ({ id: date, date, name: 'Working Saturday' });
+
+function run(
+  date: string,
+  leaveEntries: LeaveEntry[] = [],
+  existingAssignments: DailyAssignment[] = [],
+  callPlans: DailyCallPlan[] = [plan(date, 't1')],
+  holidays: PublicHoliday[] = [],
+  workingSaturdays: WorkingSaturday[] = [],
+) {
+  return autoAssignDate(
+    date,
+    employees,
+    tasks,
+    leaveEntries,
+    existingAssignments,
+    callPlans,
+    holidays,
+    workingSaturdays,
+    '2027-01-01',
+  );
+}
+
+assert.deepEqual(run('2027-01-02'), [], 'ordinary Saturdays must remain closed');
+assert.deepEqual(run('2027-01-01', [], [], [plan('2027-01-01', 't1')], [holiday('2027-01-01')]), [], 'public holidays must remain closed');
+assert.equal(run('2027-01-02', [], [], [plan('2027-01-02', 't1')], [], [workingSaturday('2027-01-02')]).length, 1, 'enabled Saturdays must be assignable');
+assert.deepEqual(run('2026-12-31'), [], 'dates before the planner start must be rejected');
+
+const leaveResults = run('2027-01-04', [leave('2027-01-04', 'e1')], [], [plan('2027-01-04', 't1', 3)]);
+assert.deepEqual(leaveResults.map(result => result.employeeId).sort(), ['e2', 'e3'], 'full-day leave and inactive staff must be excluded');
+
+const headcountResults = run('2027-01-05', [], [], [plan('2027-01-05', 't1', 2), plan('2027-01-05', 't2', 1)]);
+assert.equal(headcountResults.length, 3, 'headcounts must be fulfilled when enough staff are available');
+assert.equal(new Set(headcountResults.map(result => result.employeeId)).size, 3, 'one employee must receive at most one task per day');
+assert.deepEqual(
+  headcountResults.map(result => result.taskTypeId).sort(),
+  ['t1', 't1', 't2'],
+  'only planned task headcounts may be assigned',
+);
+
+const occupiedResults = run('2027-01-06', [], [assignment('2027-01-06', 'e1', 't2')], [plan('2027-01-06', 't1', 3)]);
+assert.deepEqual(occupiedResults.map(result => result.employeeId).sort(), ['e2', 'e3'], 'existing assignments must reserve employees for that date');
+
+const balancedResults = run(
+  '2027-01-07',
+  [],
+  [assignment('2027-01-04', 'e1', 't1'), assignment('2027-01-04', 'e2', 't2')],
+  [plan('2027-01-07', 't1', 1)],
+);
+assert.equal(balancedResults[0]?.employeeId, 'e3', 'the least-loaded employee must be preferred');
+
+console.log('scheduler tests passed');

@@ -1,5 +1,5 @@
-import type { Employee, TaskType, LeaveEntry, DailyAssignment, DailyCallPlan, PublicHoliday, WorkingSaturday } from '@/types';
-import { PLANNER_START_DATE } from '@/config/planner';
+import type { Employee, TaskType, LeaveEntry, DailyAssignment, DailyCallPlan, PublicHoliday, WorkingSaturday } from '../types';
+import { PLANNER_START_DATE } from '../config/planner';
 
 export interface AssignResult {
   employeeId: string;
