@@ -175,8 +175,8 @@ export default function ScheduleGrid({ employees, taskTypes, leaveEntries, holid
   const nextRunPlans = callPlanMap.get(nextRunString) ?? [];
   const nextRunAssignments = assignedCount(nextRunString);
   const nextRunAvailable = availableCount(nextRunString);
-  const todayString = toDateStr(new Date());
-  const tomorrowString = toDateStr(addDays(new Date(), 1));
+  const todayString = nextRunString;
+  const tomorrowString = toDateStr(addDays(nextRun, 1));
   const todayLeaves = leaveEntries.filter(leave => leave.date === todayString);
   const tomorrowLeaves = leaveEntries.filter(leave => leave.date === tomorrowString);
   const nextRunTaskSummary = nextRunPlans.map(plan => ({

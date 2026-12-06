@@ -25,8 +25,7 @@ const NAV_ITEMS: { key: TabKey; label: string; caption: string; icon: LucideIcon
 
 export default function App() {
   const [tab, setTab] = useState<TabKey>('schedule');
-  const plannerStart = new Date(`${PLANNER_START_DATE}T00:00:00`);
-  const rangeStart = new Date(Math.min(new Date().getTime(), plannerStart.getTime()));
+  const rangeStart = new Date(`${PLANNER_START_DATE}T00:00:00`);
   const rangeEnd = addDays(rangeStart, 90);
 
   const { employees, taskTypes, leaveEntries, holidays, workingWeekendDays, assignments, callPlans, loading, error, refetch } =
