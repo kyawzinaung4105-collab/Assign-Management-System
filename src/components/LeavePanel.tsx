@@ -53,7 +53,7 @@ export default function LeavePanel({ employees, leaveEntries, onRefetch }: Props
       <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
         <div className="px-5 py-3 border-b border-slate-100 flex items-center justify-between">
           <h3 className="text-sm font-semibold text-slate-700">Records</h3>
-          <span className="text-xs text-slate-400">{enriched.length} records</span>
+          <span className="text-sm text-slate-400">{enriched.length} records</span>
         </div>
         {enriched.length === 0 ? (
           <div className="flex flex-col items-center py-10 text-slate-400">
@@ -65,12 +65,12 @@ export default function LeavePanel({ employees, leaveEntries, onRefetch }: Props
             {enriched.map(l => (
               <li key={l.id} className="flex items-center justify-between px-5 py-3 hover:bg-slate-50/60 transition-colors">
                 <div className="flex items-center gap-3">
-                  <span className={`inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold ${l.leave_type === 'Training' ? 'bg-amber-100 text-amber-700' : 'bg-red-100 text-red-700'}`}>
+                  <span className={`inline-flex items-center px-2.5 py-1 rounded-md text-sm font-semibold ${l.leave_type === 'Training' ? 'bg-amber-100 text-amber-700' : 'bg-red-100 text-red-700'}`}>
                     {l.leave_type === 'Leave' ? l.leave_category ?? 'Leave' : 'Training'}
                   </span>
                   <div>
                     <p className="text-sm font-medium text-slate-800">{l.employeeName}</p>
-                    <p className="text-xs text-slate-400">
+                    <p className="text-sm text-slate-400">
                       {new Date(l.date + 'T00:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' })} · {l.duration === 'Half' ? 'Half day · ' + l.half_day : 'Full day'}
                     </p>
                   </div>

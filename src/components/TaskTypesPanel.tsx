@@ -90,7 +90,7 @@ export default function TaskTypesPanel({ taskTypes, onRefetch }: Props) {
             {saving ? '...' : 'Add'}
           </button>
         </div>
-        {err && <p className="mt-2 text-xs text-red-500">{err}</p>}
+        {err && <p className="mt-2 text-sm text-red-500">{err}</p>}
       </div>
 
       <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
@@ -109,11 +109,11 @@ export default function TaskTypesPanel({ taskTypes, onRefetch }: Props) {
                 </div>
                 <div className="flex items-center gap-1">
                   <button onClick={() => toggleActive(t)}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg transition-colors ${t.is_active ? 'text-slate-500 hover:bg-slate-100' : 'text-green-600 hover:bg-green-50'}`}>
+                    className={`flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-lg transition-colors ${t.is_active ? 'text-slate-500 hover:bg-slate-100' : 'text-green-600 hover:bg-green-50'}`}>
                     {t.is_active ? <><EyeOff size={13} />Hide</> : <><Eye size={13} />Show</>}
                   </button>
                   <button onClick={() => handleDelete(t)} disabled={deletingId !== null}
-                    className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-red-500 hover:bg-red-50 rounded-lg transition-colors disabled:opacity-40"
+                    className="flex items-center gap-1.5 px-2.5 py-1.5 text-sm font-medium text-red-500 hover:bg-red-50 rounded-lg transition-colors disabled:opacity-40"
                     title="Delete task type">
                     <Trash2 size={13} />
                     {deletingId === t.id ? '...' : 'Delete'}

@@ -61,7 +61,7 @@ export default function CallPlanModal({ date, taskTypes, plans, onClose, onSaved
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 bg-blue-50 text-blue-600 rounded-lg flex items-center justify-center"><PhoneCall size={18} /></div>
             <div>
-              <p className="text-xs text-slate-500 font-medium uppercase tracking-wide">Calls for the day</p>
+              <p className="text-sm text-slate-500 font-medium uppercase tracking-wide">Calls for the day</p>
               <h3 className="text-base font-semibold text-slate-800">{displayDate}</h3>
             </div>
           </div>
@@ -80,7 +80,7 @@ export default function CallPlanModal({ date, taskTypes, plans, onClose, onSaved
                   style={{ borderColor: isSelected ? task.color : '#e2e8f0', background: isSelected ? task.color + '12' : 'white' }}>
                   <span className="w-3 h-3 rounded-full flex-shrink-0" style={{ background: task.color }} />
                   <span className="flex-1 text-sm font-semibold text-slate-700">{task.name}</span>
-                  {isSelected && <label className="flex items-center gap-1 text-xs text-slate-500" onClick={event => event.stopPropagation()}>People
+                  {isSelected && <label className="flex items-center gap-1 text-sm text-slate-500" onClick={event => event.stopPropagation()}>People
                     <input type="number" min="1" max="99" value={headcount} disabled={locked} onChange={event => setHeadcount(task.id, event.target.value)} onClick={event => event.stopPropagation()} className="w-14 rounded border border-slate-200 bg-white px-2 py-1 text-center text-sm font-semibold text-slate-700" />
                   </label>}
                   <span className="w-5 h-5 rounded border flex items-center justify-center"

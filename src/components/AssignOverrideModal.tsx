@@ -48,7 +48,7 @@ export default function AssignOverrideModal({ date, employee, taskTypes, existin
       <div className="bg-white rounded-xl shadow-2xl w-full max-w-sm">
         <div className="flex items-center justify-between p-5 border-b border-slate-100">
           <div>
-            <p className="text-xs text-slate-500 font-medium uppercase tracking-wide">Manual Override</p>
+            <p className="text-sm text-slate-500 font-medium uppercase tracking-wide">Manual Override</p>
             <h3 className="text-base font-semibold text-slate-800 mt-0.5">{employee.name}</h3>
             <p className="text-sm text-slate-500">{new Date(date + 'T00:00:00').toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}</p>
           </div>
@@ -64,7 +64,7 @@ export default function AssignOverrideModal({ date, employee, taskTypes, existin
                 onChange={() => setTaskTypeId(t.id)} className="hidden" />
               <span className="w-3 h-3 rounded-full flex-shrink-0" style={{ background: t.color }} />
               <span className="font-medium text-slate-700">{t.name}</span>
-              {taskTypeId === t.id && <span className="ml-auto text-xs font-semibold" style={{ color: t.color }}>Selected</span>}
+              {taskTypeId === t.id && <span className="ml-auto text-sm font-semibold" style={{ color: t.color }}>Selected</span>}
             </label>
           ))}
           <input value={reason} onChange={event => setReason(event.target.value)} placeholder="Reason (optional)" className="w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-300" />

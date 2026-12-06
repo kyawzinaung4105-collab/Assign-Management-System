@@ -61,7 +61,7 @@ export default function HolidaysPanel({ holidays, workingWeekendDays, onRefetch 
 
         <div className="bg-emerald-50 rounded-xl border border-emerald-200 p-5">
           <h3 className="text-sm font-semibold text-emerald-900 mb-1 flex items-center gap-2"><BriefcaseBusiness size={15} /> Open a Working Weekend Day</h3>
-          <p className="text-xs text-emerald-700 mb-3">Only Weekend days can be selected. This allows call plans and assignments for that date.</p>
+          <p className="text-sm text-emerald-700 mb-3">Only Weekend days can be selected. This allows call plans and assignments for that date.</p>
           <div className="space-y-2">
             <input type="date" value={workingDate} onChange={e => setWorkingDate(e.target.value)} className="w-full border border-emerald-200 rounded-lg px-3 py-2.5 text-sm text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-300" />
             <input value={workingName} onChange={e => setWorkingName(e.target.value)} placeholder="Reason or label..." className="w-full border border-emerald-200 rounded-lg px-3 py-2.5 text-sm text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-300" />
@@ -69,17 +69,17 @@ export default function HolidaysPanel({ holidays, workingWeekendDays, onRefetch 
           </div>
         </div>
       </div>
-      {err && <p className="text-xs text-red-500">{err}</p>}
+      {err && <p className="text-sm text-red-500">{err}</p>}
 
       <div className="grid gap-4 md:grid-cols-2">
         <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-          <div className="px-5 py-3 border-b border-slate-100 flex items-center justify-between"><h3 className="text-sm font-semibold text-slate-700">Scheduled Holidays</h3><span className="text-xs text-slate-400">{holidays.length}</span></div>
-          {sortedHolidays.length === 0 ? <div className="flex flex-col items-center py-10 text-slate-400"><CalendarX size={28} className="mb-2" /><p className="text-sm">No holidays added yet.</p></div> : <ul className="divide-y divide-slate-50">{sortedHolidays.map(h => <li key={h.id} className="flex items-center justify-between px-5 py-3 hover:bg-slate-50/60 transition-colors"><div><span className="text-sm font-medium text-slate-800">{h.name}</span><p className="text-xs text-slate-400 mt-0.5">{formatDate(h.date)}</p></div><button onClick={() => handleDelete(h.id, 'public_holidays')} className="p-2 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors"><Trash2 size={15} /></button></li>)}</ul>}
+          <div className="px-5 py-3 border-b border-slate-100 flex items-center justify-between"><h3 className="text-sm font-semibold text-slate-700">Scheduled Holidays</h3><span className="text-sm text-slate-400">{holidays.length}</span></div>
+          {sortedHolidays.length === 0 ? <div className="flex flex-col items-center py-10 text-slate-400"><CalendarX size={28} className="mb-2" /><p className="text-sm">No holidays added yet.</p></div> : <ul className="divide-y divide-slate-50">{sortedHolidays.map(h => <li key={h.id} className="flex items-center justify-between px-5 py-3 hover:bg-slate-50/60 transition-colors"><div><span className="text-sm font-medium text-slate-800">{h.name}</span><p className="text-sm text-slate-400 mt-0.5">{formatDate(h.date)}</p></div><button onClick={() => handleDelete(h.id, 'public_holidays')} className="p-2 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors"><Trash2 size={15} /></button></li>)}</ul>}
         </div>
 
         <div className="bg-emerald-50/50 rounded-xl border border-emerald-200 overflow-hidden">
-          <div className="px-5 py-3 border-b border-emerald-100 flex items-center justify-between"><h3 className="text-sm font-semibold text-emerald-900">Enabled Weekend days</h3><span className="text-xs text-emerald-600">{workingWeekendDays.length}</span></div>
-          {sortedWorkingWeekendDays.length === 0 ? <div className="flex flex-col items-center py-10 text-emerald-600/60"><BriefcaseBusiness size={28} className="mb-2" /><p className="text-sm">All Weekend days are currently closed.</p></div> : <ul className="divide-y divide-emerald-100">{sortedWorkingWeekendDays.map(item => <li key={item.id} className="flex items-center justify-between px-5 py-3 hover:bg-emerald-50 transition-colors"><div><span className="text-sm font-medium text-emerald-900">{item.name}</span><p className="text-xs text-emerald-700/70 mt-0.5">{formatDate(item.date)}</p></div><button onClick={() => handleDelete(item.id, 'working_saturdays')} className="p-2 text-emerald-700/50 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors"><Trash2 size={15} /></button></li>)}</ul>}
+          <div className="px-5 py-3 border-b border-emerald-100 flex items-center justify-between"><h3 className="text-sm font-semibold text-emerald-900">Enabled Weekend days</h3><span className="text-sm text-emerald-600">{workingWeekendDays.length}</span></div>
+          {sortedWorkingWeekendDays.length === 0 ? <div className="flex flex-col items-center py-10 text-emerald-600/60"><BriefcaseBusiness size={28} className="mb-2" /><p className="text-sm">All Weekend days are currently closed.</p></div> : <ul className="divide-y divide-emerald-100">{sortedWorkingWeekendDays.map(item => <li key={item.id} className="flex items-center justify-between px-5 py-3 hover:bg-emerald-50 transition-colors"><div><span className="text-sm font-medium text-emerald-900">{item.name}</span><p className="text-sm text-emerald-700/70 mt-0.5">{formatDate(item.date)}</p></div><button onClick={() => handleDelete(item.id, 'working_saturdays')} className="p-2 text-emerald-700/50 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors"><Trash2 size={15} /></button></li>)}</ul>}
         </div>
       </div>
     </div>

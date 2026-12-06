@@ -35,7 +35,7 @@ export default function App() {
     return (
       <main className="min-h-screen bg-[#f4f2ed] px-4 py-12 text-[#20252b]">
         <section className="mx-auto max-w-2xl rounded-2xl border border-[#e5ded4] bg-[#fffdfa] p-6 shadow-sm sm:p-9">
-          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#e56f61]">Setup required</p>
+          <p className="text-sm font-bold uppercase tracking-[0.2em] text-[#e56f61]">Setup required</p>
           <h1 className="mt-2 text-2xl font-semibold tracking-tight">Connect the Supabase database</h1>
           <p className="mt-3 text-sm leading-6 text-[#62696e]">
             The site is deployed, but its database connection is not configured. Add these two values in the Vercel project’s Environment Variables for Production (and Preview if needed), then redeploy:
@@ -44,7 +44,7 @@ export default function App() {
             <li>VITE_SUPABASE_URL</li>
             <li>VITE_SUPABASE_ANON_KEY</li>
           </ul>
-          <p className="mt-5 text-xs leading-5 text-[#8b8d8c]">
+          <p className="mt-5 text-sm leading-5 text-[#8b8d8c]">
             Also apply the SQL migrations in <code>supabase/migrations</code> to the matching Supabase project. Setup details are in the repository README.
           </p>
         </section>
@@ -71,10 +71,10 @@ export default function App() {
       <div className="flex min-h-[calc(100vh-4rem)]">
         <aside className="hidden lg:flex w-[218px] bg-[#1a2533] text-white flex-col flex-shrink-0">
           <div className="p-5 pb-4 border-b border-white/10">
-            <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.18em] text-[#93a0b4] font-semibold">
+            <div className="flex items-center gap-2 text-sm uppercase tracking-[0.18em] text-[#93a0b4] font-semibold">
               <PanelLeft size={12} /> Operations
             </div>
-            <p className="mt-2 text-xs text-white/45">Daily workload control</p>
+            <p className="mt-2 text-sm text-white/60">Daily workload control</p>
           </div>
           <nav className="p-3 space-y-1">
             {NAV_ITEMS.map(item => {
@@ -84,7 +84,7 @@ export default function App() {
                 <button key={item.key} onClick={() => setTab(item.key)}
                   className={`w-full flex items-center gap-3 px-3 py-3 rounded-lg text-left transition-all ${selected ? 'bg-[#2c3a4e] text-white shadow-inner' : 'text-[#9eabba] hover:bg-white/5 hover:text-white'}`}>
                   <span className={`w-7 h-7 rounded-md flex items-center justify-center ${selected ? 'bg-[#42536c] text-[#f57e70]' : 'bg-white/5 text-[#9eabba]'}`}><Icon size={14} /></span>
-                  <span className="min-w-0"><span className="block text-xs font-semibold truncate">{item.label}</span><span className="block text-[10px] text-white/40 mt-0.5 truncate">{item.caption}</span></span>
+                  <span className="min-w-0"><span className="block text-sm font-semibold truncate">{item.label}</span><span className="block text-sm text-white/65 mt-0.5 truncate">{item.caption}</span></span>
                 </button>
               );
             })}
@@ -93,15 +93,15 @@ export default function App() {
 
         <main className="flex-1 min-w-0 overflow-hidden">
           <div className="lg:hidden flex gap-1 overflow-x-auto bg-[#1a2533] px-3 py-2">
-            {NAV_ITEMS.map(item => { const Icon = item.icon; return <button key={item.key} onClick={() => setTab(item.key)} className={`flex items-center gap-2 whitespace-nowrap px-3 py-2 rounded-md text-xs font-medium ${tab === item.key ? 'bg-[#42536c] text-white' : 'text-[#a9b3c1]'}`}><Icon size={13} />{item.label}</button>; })}
+            {NAV_ITEMS.map(item => { const Icon = item.icon; return <button key={item.key} onClick={() => setTab(item.key)} className={`flex items-center gap-2 whitespace-nowrap px-3 py-2 rounded-md text-sm font-medium ${tab === item.key ? 'bg-[#42536c] text-white' : 'text-[#a9b3c1]'}`}><Icon size={13} />{item.label}</button>; })}
           </div>
           <div className="px-4 py-5 sm:px-6 lg:px-8 lg:py-7 max-w-[1500px] mx-auto">
             <div className="flex items-end justify-between mb-5">
               <div>
-                <p className="text-[10px] uppercase tracking-[0.2em] text-[#9b8879] font-bold">Operations / {rangeStart.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</p>
+                <p className="text-sm uppercase tracking-[0.2em] text-[#9b8879] font-bold">Operations / {rangeStart.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</p>
                 <h2 className="mt-1 text-2xl sm:text-[30px] leading-tight tracking-[-0.03em] font-semibold text-[#20252b]">{activeNav.label}</h2>
               </div>
-              {tab !== 'schedule' && <p className="hidden sm:block text-xs text-[#8c8984]">Manage the details behind your daily plan</p>}
+              {tab !== 'schedule' && <p className="hidden sm:block text-sm text-[#8c8984]">Manage the details behind your daily plan</p>}
             </div>
 
             {error && <div className="mb-4 p-3 bg-[#fff0ed] border border-[#f6c7bd] rounded-lg text-sm text-[#a7463b]">We could not load the latest planning data. {error}</div>}
