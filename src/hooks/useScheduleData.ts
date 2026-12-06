@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
-import type { Employee, TaskType, LeaveEntry, PublicHoliday, WorkingSaturday, DailyAssignment, DailyCallPlan } from '@/types';
+import type { Employee, TaskType, LeaveEntry, PublicHoliday, WorkingWeekendDay, DailyAssignment, DailyCallPlan } from '@/types';
 import { toDateStr } from '@/utils/dateUtils';
 import { PLANNER_START_DATE } from '@/config/planner';
 
@@ -9,7 +9,7 @@ export interface ScheduleData {
   taskTypes: TaskType[];
   leaveEntries: LeaveEntry[];
   holidays: PublicHoliday[];
-  workingSaturdays: WorkingSaturday[];
+  workingWeekendDays: WorkingWeekendDay[];
   assignments: DailyAssignment[];
   callPlans: DailyCallPlan[];
   loading: boolean;
@@ -22,7 +22,7 @@ export function useScheduleData(rangeStart: Date, rangeEnd: Date): ScheduleData 
   const [taskTypes, setTaskTypes] = useState<TaskType[]>([]);
   const [leaveEntries, setLeaveEntries] = useState<LeaveEntry[]>([]);
   const [holidays, setHolidays] = useState<PublicHoliday[]>([]);
-  const [workingSaturdays, setWorkingSaturdays] = useState<WorkingSaturday[]>([]);
+  const [workingWeekendDays, setWorkingWeekendDays] = useState<WorkingWeekendDay[]>([]);
   const [assignments, setAssignments] = useState<DailyAssignment[]>([]);
   const [callPlans, setCallPlans] = useState<DailyCallPlan[]>([]);
   const [loading, setLoading] = useState(true);
@@ -41,7 +41,7 @@ export function useScheduleData(rangeStart: Date, rangeEnd: Date): ScheduleData 
       return;
     }
     try {
-      const [empRes, taskRes, leaveRes, holRes, workingSatRes, assignRes, callPlanRes] = await Promise.all([
+      const [empRes, taskRes, leaveRes, holRes, workingWeekendRes, assignRes, callPlanRes] = await Promise.all([
         supabase.from('employees').select('*').order('sort_order'),
         supabase.from('task_types').select('*').order('sort_order'),
         supabase.from('leave_entries').select('*').gte('date', startStr).lte('date', endStr),
@@ -55,7 +55,7 @@ export function useScheduleData(rangeStart: Date, rangeEnd: Date): ScheduleData 
       if (taskRes.error) throw taskRes.error;
       if (leaveRes.error) throw leaveRes.error;
       if (holRes.error) throw holRes.error;
-      if (workingSatRes.error) throw workingSatRes.error;
+      if (workingWeekendRes.error) throw workingWeekendRes.error;
       if (assignRes.error) throw assignRes.error;
       if (callPlanRes.error) throw callPlanRes.error;
 
@@ -63,7 +63,7 @@ export function useScheduleData(rangeStart: Date, rangeEnd: Date): ScheduleData 
       setTaskTypes(taskRes.data ?? []);
       setLeaveEntries(leaveRes.data ?? []);
       setHolidays(holRes.data ?? []);
-      setWorkingSaturdays(workingSatRes.data ?? []);
+      setWorkingWeekendDays(workingWeekendRes.data ?? []);
       setAssignments(assignRes.data ?? []);
       setCallPlans(callPlanRes.data ?? []);
     } catch (e) {
@@ -75,5 +75,5 @@ export function useScheduleData(rangeStart: Date, rangeEnd: Date): ScheduleData 
 
   useEffect(() => { fetchAll(); }, [fetchAll]);
 
-  return { employees, taskTypes, leaveEntries, holidays, workingSaturdays, assignments, callPlans, loading, error, refetch: fetchAll };
+  return { employees, taskTypes, leaveEntries, holidays, workingWeekendDays, assignments, callPlans, loading, error, refetch: fetchAll };
 }

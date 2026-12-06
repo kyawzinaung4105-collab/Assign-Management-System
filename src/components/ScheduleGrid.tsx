@@ -3,7 +3,7 @@ import { ArrowRight, CalendarClock, ChevronLeft, ChevronRight, CircleAlert, Penc
 import { supabase } from '@/lib/supabase';
 import { autoAssignDate } from '@/utils/scheduler';
 import { toDateStr, getDatesInRange, addDays, getDayName, parseLocalDate, isLockedDate } from '@/utils/dateUtils';
-import type { Employee, TaskType, LeaveEntry, PublicHoliday, WorkingSaturday, DailyAssignment, DailyCallPlan } from '@/types';
+import type { Employee, TaskType, LeaveEntry, PublicHoliday, WorkingWeekendDay, DailyAssignment, DailyCallPlan } from '@/types';
 import AssignOverrideModal from './AssignOverrideModal';
 import CallPlanModal from './CallPlanModal';
 import { PLANNER_START_DATE } from '@/config/planner';
@@ -13,7 +13,7 @@ interface Props {
   taskTypes: TaskType[];
   leaveEntries: LeaveEntry[];
   holidays: PublicHoliday[];
-  workingSaturdays: WorkingSaturday[];
+  workingWeekendDays: WorkingWeekendDay[];
   assignments: DailyAssignment[];
   callPlans: DailyCallPlan[];
   loading: boolean;
@@ -22,11 +22,11 @@ interface Props {
 
 interface OverrideTarget { date: string; employee: Employee; existing: DailyAssignment | null }
 
-function getNextWorkingDate(from: Date, holidays: PublicHoliday[], workingSaturdays: WorkingSaturday[]): Date {
+function getNextWorkingDate(from: Date, holidays: PublicHoliday[], workingWeekendDays: WorkingWeekendDay[]): Date {
   const plannerStart = parseLocalDate(PLANNER_START_DATE);
   const anchor = new Date(Math.max(from.getTime(), addDays(plannerStart, -1).getTime()));
   let date = addDays(anchor, 1);
-  while (holidays.some(holiday => holiday.date === toDateStr(date)) || (date.getDay() === 6 && !workingSaturdays.some(item => item.date === toDateStr(date)))) date = addDays(date, 1);
+  while (holidays.some(holiday => holiday.date === toDateStr(date)) || ([0, 6].includes(date.getDay()) && !workingWeekendDays.some(item => item.date === toDateStr(date)))) date = addDays(date, 1);
   return date;
 }
 
@@ -42,7 +42,7 @@ function longDate(date: Date): string {
   return date.toLocaleDateString('en-GB', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' });
 }
 
-export default function ScheduleGrid({ employees, taskTypes, leaveEntries, holidays, workingSaturdays, assignments, callPlans, loading, onRefetch }: Props) {
+export default function ScheduleGrid({ employees, taskTypes, leaveEntries, holidays, workingWeekendDays, assignments, callPlans, loading, onRefetch }: Props) {
   const [weekOffset, setWeekOffset] = useState(0);
   const [assigning, setAssigning] = useState<string | null>(null);
   const [override, setOverride] = useState<OverrideTarget | null>(null);
@@ -60,13 +60,13 @@ export default function ScheduleGrid({ employees, taskTypes, leaveEntries, holid
   const activeEmployees = employees.filter(employee => employee.is_active);
   const activeTasks = taskTypes.filter(task => task.is_active);
   const holidayMap = new Map(holidays.map(holiday => [holiday.date, holiday.name]));
-  const workingSaturdayMap = new Map(workingSaturdays.map(item => [item.date, item.name]));
+  const workingWeekendDayMap = new Map(workingWeekendDays.map(item => [item.date, item.name]));
   const leaveMap = new Map<string, LeaveEntry>();
   const assignmentMap = new Map<string, DailyAssignment>();
   const taskMap = new Map(taskTypes.map(task => [task.id, task]));
   const callPlanMap = new Map<string, DailyCallPlan[]>();
   const leaveWeight = new Map(leaveEntries.map(leave => [`${leave.date}__${leave.employee_id}`, leave.duration === 'Full' ? 0 : 0.5]));
-  const isDateClosed = (date: string) => holidayMap.has(date) || (parseLocalDate(date).getDay() === 6 && !workingSaturdayMap.has(date));
+  const isDateClosed = (date: string) => holidayMap.has(date) || ([0, 6].includes(parseLocalDate(date).getDay()) && !workingWeekendDayMap.has(date));
 
   for (const leave of leaveEntries) leaveMap.set(`${leave.date}__${leave.employee_id}`, leave);
   for (const assignment of assignments) assignmentMap.set(`${assignment.date}__${assignment.employee_id}`, assignment);
@@ -98,7 +98,7 @@ export default function ScheduleGrid({ employees, taskTypes, leaveEntries, holid
       return;
     }
     const assignmentsForGeneration = assignments.filter(assignment => assignment.date !== date || assignment.is_manual);
-    const results = autoAssignDate(date, activeEmployees, activeTasks, leaveEntries, assignmentsForGeneration, callPlans, holidays, workingSaturdays, PLANNER_START_DATE);
+    const results = autoAssignDate(date, activeEmployees, activeTasks, leaveEntries, assignmentsForGeneration, callPlans, holidays, workingWeekendDays, PLANNER_START_DATE);
     if (results.length > 0) {
       const { error } = await supabase.from('daily_assignments').upsert(
         results.map(result => ({ date, employee_id: result.employeeId, task_type_id: result.taskTypeId, is_manual: false })),
@@ -145,7 +145,7 @@ export default function ScheduleGrid({ employees, taskTypes, leaveEntries, holid
         assignment => assignment.date !== dateString || assignment.is_manual,
       );
       workingAssignments = assignmentsForGeneration;
-      const results = autoAssignDate(dateString, activeEmployees, activeTasks, leaveEntries, assignmentsForGeneration, callPlans, holidays, workingSaturdays, PLANNER_START_DATE);
+      const results = autoAssignDate(dateString, activeEmployees, activeTasks, leaveEntries, assignmentsForGeneration, callPlans, holidays, workingWeekendDays, PLANNER_START_DATE);
       if (results.length === 0) continue;
 
       const { error } = await supabase.from('daily_assignments').upsert(
@@ -181,7 +181,7 @@ export default function ScheduleGrid({ employees, taskTypes, leaveEntries, holid
     onRefetch();
   };
 
-  const nextRun = getNextWorkingDate(new Date(), holidays, workingSaturdays);
+  const nextRun = getNextWorkingDate(new Date(), holidays, workingWeekendDays);
   const nextRunString = toDateStr(nextRun);
   const nextRunPlans = callPlanMap.get(nextRunString) ?? [];
   const nextRunAssignments = assignedCount(nextRunString);
@@ -220,7 +220,7 @@ export default function ScheduleGrid({ employees, taskTypes, leaveEntries, holid
           <div className="overflow-x-auto">
             {loading ? <div className="h-64 flex items-center justify-center"><div className="w-7 h-7 border-[3px] border-[#e5ded4] border-t-[#eb6e60] rounded-full animate-spin" /></div> : activeEmployees.length === 0 ? <div className="h-64 flex flex-col items-center justify-center text-[#9b9a95]"><CircleAlert size={30} className="mb-2" /><p className="text-sm">Add staff members to start planning.</p></div> : <table className="w-full min-w-[760px] border-collapse">
               <thead><tr className="text-left border-b border-[#eee8df]"><th className="w-[170px] px-5 py-3 text-[9px] uppercase tracking-[0.16em] text-[#a0968b] font-bold">Staff</th>{dates.map(date => { const dateString = toDateStr(date); const special = isDateClosed(dateString); const today = dateString === toDateStr(new Date()); return <th key={dateString} className={`px-2 py-3 min-w-[100px] text-center border-l border-[#f0ebe4] ${special ? 'bg-[#faf7f3]' : today ? 'bg-[#fff3f0]' : ''}`}><p className={`text-[9px] uppercase font-bold tracking-wider ${today ? 'text-[#e36b5e]' : 'text-[#a0968b]'}`}>{getDayName(date)}</p><p className="mt-1 text-xs font-semibold text-[#444b51]">{date.getDate()} {monthName(date).slice(0, 3)}</p></th>; })}</tr></thead>
-              <tbody>{activeEmployees.map((employee, index) => <tr key={employee.id} className="border-b border-[#f0ebe4] last:border-b-0 hover:bg-[#fff9f5] transition-colors"><td className="px-5 py-3"><div className="flex items-center gap-2.5"><div className="w-7 h-7 rounded-full bg-[#e9eef6] text-[#54709a] flex items-center justify-center text-[10px] font-bold">{employee.name.split(' ').map(part => part[0]).slice(0, 2).join('')}</div><div className="min-w-0"><p className="text-xs font-semibold text-[#30373d] truncate">{employee.name}</p><p className="text-[10px] text-[#a3a39e]">{index % 2 === 0 ? 'Active' : 'On rotation'}</p></div></div></td>{dates.map(date => { const dateString = toDateStr(date); const special = isDateClosed(dateString); const closedLabel = holidayMap.get(dateString) ?? 'Saturday off'; const leave = leaveMap.get(`${dateString}__${employee.id}`); const assignment = assignmentMap.get(`${dateString}__${employee.id}`); const task = assignment ? taskMap.get(assignment.task_type_id) : null; return <td key={dateString} className={`px-2 py-2 text-center border-l border-[#f0ebe4] ${special ? 'bg-[#faf7f3]' : ''}`}>{special ? <span className="text-[10px] text-[#c2bdb6]">{closedLabel}</span> : leave?.duration === 'Full' ? <span className={`inline-flex px-2 py-1 rounded-md text-[10px] font-bold ${leave.leave_type === 'Training' ? 'bg-[#fff1d7] text-[#a56c19]' : 'bg-[#ffe4df] text-[#b64f43]'}`}>{leave.leave_type === 'Leave' ? leave.leave_category ?? 'Leave' : 'Training'}</span> : task ? <button onClick={() => setOverride({ date: dateString, employee, existing: assignment! })} className="group inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-bold hover:brightness-95 transition-all" style={{ background: task.color + '20', color: task.color }}><span>{task.name}</span>{leave?.duration === 'Half' && <span className="text-[8px] opacity-70">{leave.half_day === 'Morning' ? 'AM' : 'PM'}</span>}{assignment?.is_manual && <span className="text-[8px] opacity-60">M</span>}<Pencil size={9} className="opacity-0 group-hover:opacity-60" /></button> : <button onClick={() => setOverride({ date: dateString, employee, existing: null })} className="text-[10px] text-[#c0bbb3] hover:text-[#6f777c] transition-colors">Unassigned</button>}</td>; })}</tr>)}</tbody>
+              <tbody>{activeEmployees.map((employee, index) => <tr key={employee.id} className="border-b border-[#f0ebe4] last:border-b-0 hover:bg-[#fff9f5] transition-colors"><td className="px-5 py-3"><div className="flex items-center gap-2.5"><div className="w-7 h-7 rounded-full bg-[#e9eef6] text-[#54709a] flex items-center justify-center text-[10px] font-bold">{employee.name.split(' ').map(part => part[0]).slice(0, 2).join('')}</div><div className="min-w-0"><p className="text-xs font-semibold text-[#30373d] truncate">{employee.name}</p><p className="text-[10px] text-[#a3a39e]">{index % 2 === 0 ? 'Active' : 'On rotation'}</p></div></div></td>{dates.map(date => { const dateString = toDateStr(date); const special = isDateClosed(dateString); const closedLabel = holidayMap.get(dateString) ?? 'Weekend day off'; const leave = leaveMap.get(`${dateString}__${employee.id}`); const assignment = assignmentMap.get(`${dateString}__${employee.id}`); const task = assignment ? taskMap.get(assignment.task_type_id) : null; return <td key={dateString} className={`px-2 py-2 text-center border-l border-[#f0ebe4] ${special ? 'bg-[#faf7f3]' : ''}`}>{special ? <span className="text-[10px] text-[#c2bdb6]">{closedLabel}</span> : leave?.duration === 'Full' ? <span className={`inline-flex px-2 py-1 rounded-md text-[10px] font-bold ${leave.leave_type === 'Training' ? 'bg-[#fff1d7] text-[#a56c19]' : 'bg-[#ffe4df] text-[#b64f43]'}`}>{leave.leave_type === 'Leave' ? leave.leave_category ?? 'Leave' : 'Training'}</span> : task ? <button onClick={() => setOverride({ date: dateString, employee, existing: assignment! })} className="group inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-bold hover:brightness-95 transition-all" style={{ background: task.color + '20', color: task.color }}><span>{task.name}</span>{leave?.duration === 'Half' && <span className="text-[8px] opacity-70">{leave.half_day === 'Morning' ? 'AM' : 'PM'}</span>}{assignment?.is_manual && <span className="text-[8px] opacity-60">M</span>}<Pencil size={9} className="opacity-0 group-hover:opacity-60" /></button> : <button onClick={() => setOverride({ date: dateString, employee, existing: null })} className="text-[10px] text-[#c0bbb3] hover:text-[#6f777c] transition-colors">Unassigned</button>}</td>; })}</tr>)}</tbody>
             </table>}
           </div>
           <div className="px-5 py-3 border-t border-[#eee8df] flex flex-wrap items-center gap-3 text-[10px] text-[#8d918e]">{activeTasks.slice(0, 5).map(task => <span key={task.id} className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-full" style={{ background: task.color }} />{task.name}</span>)}<span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-[#f27d70]" />Leave</span><span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-[#eab65f]" />Training</span><span className="ml-auto">M = manual</span></div>

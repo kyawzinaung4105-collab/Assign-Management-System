@@ -7,7 +7,7 @@ import type {
   LeaveEntry,
   PublicHoliday,
   TaskType,
-  WorkingSaturday,
+  WorkingWeekendDay,
 } from '../src/types/index.ts';
 
 const employees: Employee[] = [
@@ -49,7 +49,7 @@ const leave = (date: string, employee_id: string, duration: 'Full' | 'Half' = 'F
 });
 
 const holiday = (date: string): PublicHoliday => ({ id: date, date, name: 'Holiday' });
-const workingSaturday = (date: string): WorkingSaturday => ({ id: date, date, name: 'Working Saturday' });
+const workingWeekendDay = (date: string): WorkingWeekendDay => ({ id: date, date, name: 'Working Saturday' });
 
 function run(
   date: string,
@@ -57,7 +57,7 @@ function run(
   existingAssignments: DailyAssignment[] = [],
   callPlans: DailyCallPlan[] = [plan(date, 't1')],
   holidays: PublicHoliday[] = [],
-  workingSaturdays: WorkingSaturday[] = [],
+  workingWeekendDays: WorkingWeekendDay[] = [],
 ) {
   return autoAssignDate(
     date,
@@ -67,14 +67,16 @@ function run(
     existingAssignments,
     callPlans,
     holidays,
-    workingSaturdays,
+    workingWeekendDays,
     '2027-01-01',
   );
 }
 
 assert.deepEqual(run('2027-01-02'), [], 'ordinary Saturdays must remain closed');
+assert.deepEqual(run('2027-01-03'), [], 'ordinary Sundays must remain closed');
 assert.deepEqual(run('2027-01-01', [], [], [plan('2027-01-01', 't1')], [holiday('2027-01-01')]), [], 'public holidays must remain closed');
-assert.equal(run('2027-01-02', [], [], [plan('2027-01-02', 't1')], [], [workingSaturday('2027-01-02')]).length, 1, 'enabled Saturdays must be assignable');
+assert.equal(run('2027-01-02', [], [], [plan('2027-01-02', 't1')], [], [workingWeekendDay('2027-01-02')]).length, 1, 'enabled Saturdays must be assignable');
+assert.equal(run('2027-01-03', [], [], [plan('2027-01-03', 't1')], [], [workingWeekendDay('2027-01-03')]).length, 1, 'enabled Sundays must be assignable');
 assert.deepEqual(run('2026-12-31'), [], 'dates before the planner start must be rejected');
 
 const leaveResults = run('2027-01-04', [leave('2027-01-04', 'e1')], [], [plan('2027-01-04', 't1', 3)]);

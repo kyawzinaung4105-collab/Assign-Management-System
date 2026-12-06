@@ -30,7 +30,7 @@ export interface PublicHoliday {
   name: string;
 }
 
-export interface WorkingSaturday {
+export interface WorkingWeekendDay {
   id: string;
   date: string;
   name: string;

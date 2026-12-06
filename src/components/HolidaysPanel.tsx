@@ -1,15 +1,15 @@
 import { useState } from 'react';
 import { Plus, Trash2, CalendarX, BriefcaseBusiness } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
-import type { PublicHoliday, WorkingSaturday } from '@/types';
+import type { PublicHoliday, WorkingWeekendDay } from '@/types';
 
-interface Props { holidays: PublicHoliday[]; workingSaturdays: WorkingSaturday[]; onRefetch: () => void }
+interface Props { holidays: PublicHoliday[]; workingWeekendDays: WorkingWeekendDay[]; onRefetch: () => void }
 
-export default function HolidaysPanel({ holidays, workingSaturdays, onRefetch }: Props) {
+export default function HolidaysPanel({ holidays, workingWeekendDays, onRefetch }: Props) {
   const [holidayDate, setHolidayDate] = useState('');
   const [holidayName, setHolidayName] = useState('');
   const [workingDate, setWorkingDate] = useState('');
-  const [workingName, setWorkingName] = useState('Working Saturday');
+  const [workingName, setWorkingName] = useState('Working Weekend Day');
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState('');
 
@@ -22,15 +22,15 @@ export default function HolidaysPanel({ holidays, workingSaturdays, onRefetch }:
     setHolidayDate(''); setHolidayName(''); onRefetch();
   };
 
-  const handleAddWorkingSaturday = async () => {
-    if (!workingDate || !workingName.trim()) { setErr('Working Saturday date and name are required'); return; }
-    if (new Date(`${workingDate}T00:00:00`).getDay() !== 6) { setErr('Please choose a Saturday'); return; }
+  const handleAddWorkingWeekendDay = async () => {
+    if (!workingDate || !workingName.trim()) { setErr('Working Weekend Day date and name are required'); return; }
+    if (![0, 6].includes(new Date(`${workingDate}T00:00:00`).getDay())) { setErr('Please choose a Saturday or Sunday'); return; }
     if (holidays.some(holiday => holiday.date === workingDate)) { setErr('A public holiday always stays closed'); return; }
     setSaving(true); setErr('');
     const { error } = await supabase.from('working_saturdays').insert({ date: workingDate, name: workingName.trim() });
     setSaving(false);
     if (error) { setErr(error.message); return; }
-    setWorkingDate(''); setWorkingName('Working Saturday'); onRefetch();
+    setWorkingDate(''); setWorkingName('Working Weekend Day'); onRefetch();
   };
 
   const handleDelete = async (id: string, table: 'public_holidays' | 'working_saturdays') => {
@@ -40,13 +40,13 @@ export default function HolidaysPanel({ holidays, workingSaturdays, onRefetch }:
 
   const formatDate = (date: string) => new Date(`${date}T00:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' });
   const sortedHolidays = [...holidays].sort((a, b) => a.date.localeCompare(b.date));
-  const sortedWorkingSaturdays = [...workingSaturdays].sort((a, b) => a.date.localeCompare(b.date));
+  const sortedWorkingWeekendDays = [...workingWeekendDays].sort((a, b) => a.date.localeCompare(b.date));
 
   return (
     <div className="max-w-3xl mx-auto p-6 space-y-6">
       <div>
         <h2 className="text-lg font-bold text-slate-800 mb-1">Calendar exceptions</h2>
-        <p className="text-sm text-slate-500">Public holidays are always closed. Saturdays are closed by default and can be opened only by adding them as a Working Saturday.</p>
+        <p className="text-sm text-slate-500">Public holidays are always closed. Weekend days are closed by default and can be opened only by adding them as a Working Weekend Day.</p>
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">
@@ -60,12 +60,12 @@ export default function HolidaysPanel({ holidays, workingSaturdays, onRefetch }:
         </div>
 
         <div className="bg-emerald-50 rounded-xl border border-emerald-200 p-5">
-          <h3 className="text-sm font-semibold text-emerald-900 mb-1 flex items-center gap-2"><BriefcaseBusiness size={15} /> Open a Working Saturday</h3>
-          <p className="text-xs text-emerald-700 mb-3">Only Saturdays can be selected. This allows call plans and assignments for that date.</p>
+          <h3 className="text-sm font-semibold text-emerald-900 mb-1 flex items-center gap-2"><BriefcaseBusiness size={15} /> Open a Working Weekend Day</h3>
+          <p className="text-xs text-emerald-700 mb-3">Only Weekend days can be selected. This allows call plans and assignments for that date.</p>
           <div className="space-y-2">
             <input type="date" value={workingDate} onChange={e => setWorkingDate(e.target.value)} className="w-full border border-emerald-200 rounded-lg px-3 py-2.5 text-sm text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-300" />
             <input value={workingName} onChange={e => setWorkingName(e.target.value)} placeholder="Reason or label..." className="w-full border border-emerald-200 rounded-lg px-3 py-2.5 text-sm text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-300" />
-            <button onClick={handleAddWorkingSaturday} disabled={saving} className="w-full flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium text-white bg-emerald-700 hover:bg-emerald-800 rounded-lg transition-colors disabled:opacity-50"><Plus size={15} />{saving ? 'Saving...' : 'Enable Saturday'}</button>
+            <button onClick={handleAddWorkingWeekendDay} disabled={saving} className="w-full flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium text-white bg-emerald-700 hover:bg-emerald-800 rounded-lg transition-colors disabled:opacity-50"><Plus size={15} />{saving ? 'Saving...' : 'Enable weekend day'}</button>
           </div>
         </div>
       </div>
@@ -78,8 +78,8 @@ export default function HolidaysPanel({ holidays, workingSaturdays, onRefetch }:
         </div>
 
         <div className="bg-emerald-50/50 rounded-xl border border-emerald-200 overflow-hidden">
-          <div className="px-5 py-3 border-b border-emerald-100 flex items-center justify-between"><h3 className="text-sm font-semibold text-emerald-900">Enabled Saturdays</h3><span className="text-xs text-emerald-600">{workingSaturdays.length}</span></div>
-          {sortedWorkingSaturdays.length === 0 ? <div className="flex flex-col items-center py-10 text-emerald-600/60"><BriefcaseBusiness size={28} className="mb-2" /><p className="text-sm">All Saturdays are currently closed.</p></div> : <ul className="divide-y divide-emerald-100">{sortedWorkingSaturdays.map(item => <li key={item.id} className="flex items-center justify-between px-5 py-3 hover:bg-emerald-50 transition-colors"><div><span className="text-sm font-medium text-emerald-900">{item.name}</span><p className="text-xs text-emerald-700/70 mt-0.5">{formatDate(item.date)}</p></div><button onClick={() => handleDelete(item.id, 'working_saturdays')} className="p-2 text-emerald-700/50 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors"><Trash2 size={15} /></button></li>)}</ul>}
+          <div className="px-5 py-3 border-b border-emerald-100 flex items-center justify-between"><h3 className="text-sm font-semibold text-emerald-900">Enabled Weekend days</h3><span className="text-xs text-emerald-600">{workingWeekendDays.length}</span></div>
+          {sortedWorkingWeekendDays.length === 0 ? <div className="flex flex-col items-center py-10 text-emerald-600/60"><BriefcaseBusiness size={28} className="mb-2" /><p className="text-sm">All Weekend days are currently closed.</p></div> : <ul className="divide-y divide-emerald-100">{sortedWorkingWeekendDays.map(item => <li key={item.id} className="flex items-center justify-between px-5 py-3 hover:bg-emerald-50 transition-colors"><div><span className="text-sm font-medium text-emerald-900">{item.name}</span><p className="text-xs text-emerald-700/70 mt-0.5">{formatDate(item.date)}</p></div><button onClick={() => handleDelete(item.id, 'working_saturdays')} className="p-2 text-emerald-700/50 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors"><Trash2 size={15} /></button></li>)}</ul>}
         </div>
       </div>
     </div>

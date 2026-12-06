@@ -1,4 +1,4 @@
-import type { Employee, TaskType, LeaveEntry, DailyAssignment, DailyCallPlan, PublicHoliday, WorkingSaturday } from '../types';
+import type { Employee, TaskType, LeaveEntry, DailyAssignment, DailyCallPlan, PublicHoliday, WorkingWeekendDay } from '../types';
 import { PLANNER_START_DATE } from '../config/planner';
 
 export interface AssignResult {
@@ -48,12 +48,12 @@ export function autoAssignDate(
   existingAssignments: DailyAssignment[],
   callPlans: DailyCallPlan[],
   holidays: PublicHoliday[],
-  workingSaturdays: WorkingSaturday[] = [],
+  workingWeekendDays: WorkingWeekendDay[] = [],
   startDate = PLANNER_START_DATE,
 ): AssignResult[] {
-  const isSaturday = localDate(date).getDay() === 6;
-  const isWorkingSaturday = workingSaturdays.some(item => item.date === date);
-  if (date < startDate || holidays.some(holiday => holiday.date === date) || (isSaturday && !isWorkingSaturday)) return [];
+  const isWeekendDay = [0, 6].includes(localDate(date).getDay());
+  const isWorkingWeekendDay = workingWeekendDays.some(item => item.date === date);
+  if (date < startDate || holidays.some(holiday => holiday.date === date) || (isWeekendDay && !isWorkingWeekendDay)) return [];
 
   const fullDayLeaveIds = new Set(
     leaveEntries
