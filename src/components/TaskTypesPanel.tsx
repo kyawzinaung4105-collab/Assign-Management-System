@@ -13,6 +13,7 @@ export default function TaskTypesPanel({ taskTypes, onRefetch }: Props) {
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [err, setErr] = useState('');
+  const activeTaskCount = taskTypes.filter(task => task.is_active).length;
 
   const handleAdd = async () => {
     if (!name.trim()) return;
@@ -94,8 +95,12 @@ export default function TaskTypesPanel({ taskTypes, onRefetch }: Props) {
       </div>
 
       <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-        <div className="px-5 py-3 border-b border-slate-100">
+        <div className="px-5 py-3 border-b border-slate-100 flex items-center justify-between gap-3">
           <h3 className="text-sm font-semibold text-slate-700">All Task Types</h3>
+          <div className="flex items-center gap-2 text-sm font-semibold">
+            <span className="rounded-full bg-slate-100 px-2.5 py-1 text-slate-700">{taskTypes.length} total</span>
+            <span className="rounded-full bg-green-50 px-2.5 py-1 text-green-700">{activeTaskCount} active</span>
+          </div>
         </div>
         {taskTypes.length === 0 ? (
           <p className="text-sm text-slate-400 text-center py-8">No task types yet.</p>
