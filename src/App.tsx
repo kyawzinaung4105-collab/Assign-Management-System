@@ -9,6 +9,7 @@ import TaskTypesPanel from '@/components/TaskTypesPanel';
 import HolidaysPanel from '@/components/HolidaysPanel';
 import LeavePanel from '@/components/LeavePanel';
 import ReportPanel from '@/components/ReportPanel';
+import TaskFrequencyPanel from '@/components/TaskFrequencyPanel';
 import type { TabKey } from '@/types';
 import { PLANNER_START_DATE } from '@/config/planner';
 
@@ -19,6 +20,7 @@ const NAV_ITEMS: { key: TabKey; label: string; caption: string; icon: LucideIcon
   { key: 'leave', label: 'Leave & training', caption: 'Availability', icon: Calendar },
   { key: 'holidays', label: 'Holidays', caption: 'Calendar exceptions', icon: CalendarX },
   { key: 'reports', label: 'Reports', caption: 'Saved assignments', icon: FileBarChart2 },
+  { key: 'frequency', label: 'Task frequency', caption: 'Weekly & monthly matrix', icon: FileBarChart2 },
 ];
 
 export default function App() {
@@ -112,6 +114,7 @@ export default function App() {
             {tab === 'tasks' && <div className="overflow-y-auto"><TaskTypesPanel taskTypes={taskTypes} onRefetch={refetch} /></div>}
             {tab === 'holidays' && <div className="overflow-y-auto"><HolidaysPanel holidays={holidays} workingWeekendDays={workingWeekendDays} onRefetch={refetch} /></div>}
             {tab === 'reports' && <div className="overflow-y-auto"><ReportPanel employees={employees} taskTypes={taskTypes} /></div>}
+            {tab === 'frequency' && <TaskFrequencyPanel employees={employees} taskTypes={taskTypes} assignments={assignments} />}
           </div>
         </main>
       </div>

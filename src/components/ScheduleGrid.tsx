@@ -48,16 +48,10 @@ export default function ScheduleGrid({ employees, taskTypes, leaveEntries, holid
   const [override, setOverride] = useState<OverrideTarget | null>(null);
   const [callPlanDate, setCallPlanDate] = useState<string | null>(null);
   const [planningDate, setPlanningDate] = useState(toDateStr(new Date(Math.max(new Date().getTime(), parseLocalDate(PLANNER_START_DATE).getTime()))));
-  const [frequencyPeriod, setFrequencyPeriod] = useState<'week' | 'month'>('week');
-  const [frequencyMonth, setFrequencyMonth] = useState(PLANNER_START_DATE.slice(0, 7));
 
   const plannerStart = parseLocalDate(PLANNER_START_DATE);
   const weekStart = addDays(plannerStart, Math.max(0, weekOffset) * 7);
   const dates = getDatesInRange(weekStart, addDays(weekStart, 6));
-  const selectedMonthStart = new Date(`${frequencyMonth}-01T00:00:00`);
-  const frequencyStart = frequencyPeriod === 'week' ? weekStart : selectedMonthStart;
-  const frequencyEnd = frequencyPeriod === 'week' ? addDays(weekStart, 6) : new Date(selectedMonthStart.getFullYear(), selectedMonthStart.getMonth() + 1, 0);
-  const frequencyDateKeys = new Set(getDatesInRange(frequencyStart, frequencyEnd).map(date => toDateStr(date)));
   const activeEmployees = employees.filter(employee => employee.is_active);
   const activeTasks = taskTypes.filter(task => task.is_active);
   const holidayMap = new Map(holidays.map(holiday => [holiday.date, holiday.name]));
@@ -72,16 +66,6 @@ export default function ScheduleGrid({ employees, taskTypes, leaveEntries, holid
   for (const leave of leaveEntries) leaveMap.set(`${leave.date}__${leave.employee_id}`, leave);
   for (const assignment of assignments) assignmentMap.set(`${assignment.date}__${assignment.employee_id}`, assignment);
   for (const plan of callPlans) callPlanMap.set(plan.date, [...(callPlanMap.get(plan.date) ?? []), plan]);
-  const frequencyCounts = activeEmployees.map(employee => ({
-    employee,
-    counts: activeTasks.map(task => ({
-      task,
-      count: assignments
-        .filter(assignment => assignment.employee_id === employee.id && assignment.task_type_id === task.id && frequencyDateKeys.has(assignment.date))
-        .reduce((total, assignment) => total + (leaveWeight.has(`${assignment.date}__${employee.id}`) ? leaveWeight.get(`${assignment.date}__${employee.id}`)! : 1), 0),
-    })).filter(item => item.count > 0),
-  }));
-
   const availableCount = (date: string) => activeEmployees.filter(employee => leaveMap.get(`${date}__${employee.id}`)?.duration !== 'Full').length;
   const assignedCount = (date: string) => activeEmployees.filter(employee => {
     const leave = leaveMap.get(`${date}__${employee.id}`);
@@ -234,27 +218,7 @@ export default function ScheduleGrid({ employees, taskTypes, leaveEntries, holid
             </table>}
           </div>
           <div className="px-5 py-3 border-t border-[#eee8df] flex flex-wrap items-center gap-3 text-sm text-[#596770]">{activeTasks.slice(0, 5).map(task => <span key={task.id} className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-full" style={{ background: task.color }} />{task.name}</span>)}<span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-[#f27d70]" />Leave</span><span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-[#eab65f]" />Training</span><span className="ml-auto">M = manual</span></div>
-          <div className="border-t border-[#eee8df] px-5 py-4">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <h4 className="text-sm font-semibold text-[#343b40]">Task frequency</h4>
-                <p className="mt-1 text-sm text-[#5f6b73]">Each task column shows how many times it was completed.</p>
-              </div>
-              <div className="flex flex-wrap items-center justify-end gap-2">
-                <div className="flex rounded-lg border border-[#e4ded5] bg-[#f8f5f0] p-0.5">
-                  <button onClick={() => setFrequencyPeriod('week')} className={`rounded-md px-3 py-1.5 text-sm font-semibold transition-colors ${frequencyPeriod === 'week' ? 'bg-white text-[#343b40]' : 'text-[#596770]'}`}>Week</button>
-                  <button onClick={() => setFrequencyPeriod('month')} className={`rounded-md px-3 py-1.5 text-sm font-semibold transition-colors ${frequencyPeriod === 'month' ? 'bg-white text-[#343b40]' : 'text-[#596770]'}`}>Month</button>
-                </div>
-                {frequencyPeriod === 'month' ? <input type="month" value={frequencyMonth} min={PLANNER_START_DATE.slice(0, 7)} onChange={event => setFrequencyMonth(event.target.value)} className="rounded-lg border border-[#ded7ce] bg-white px-2.5 py-1.5 text-sm font-semibold text-[#4f5d66] outline-none" /> : <span className="text-sm text-[#5f6b73]">{shortDate(frequencyStart)} — {shortDate(frequencyEnd)}</span>}
-              </div>
-            </div>
-            <div className="mt-4 overflow-x-auto">
-              <table className="w-full min-w-[900px] border-collapse">
-                <thead><tr className="border-b border-[#e6dfd6] text-left"><th className="sticky left-0 bg-[#fffdfa] py-3 pr-5 text-sm font-bold uppercase tracking-[0.14em] text-[#5a6670]">Name</th>{activeTasks.map(task => <th key={task.id} className="px-3 py-3 text-center text-sm font-bold text-[#5a6670] whitespace-nowrap">{task.name}</th>)}<th className="px-3 py-3 text-center text-sm font-bold uppercase tracking-[0.14em] text-[#5a6670]">Total</th></tr></thead>
-                <tbody>{frequencyCounts.map(({ employee, counts }) => <tr key={employee.id} className="border-b border-[#f0ebe4] last:border-0 hover:bg-[#fff9f5] transition-colors"><td className="sticky left-0 bg-[#fffdfa] py-3 pr-5 text-sm font-semibold text-[#30373d] whitespace-nowrap">{employee.name}</td>{activeTasks.map(task => { const count = counts.find(item => item.task.id === task.id)?.count; return <td key={task.id} className="px-3 py-3 text-center text-sm font-semibold text-[#343b40]">{count ?? ''}</td>; })}<td className="px-3 py-3 text-center text-base font-bold text-[#30373d]">{counts.reduce((total, item) => total + item.count, 0)}</td></tr>)}</tbody>
-              </table>
-            </div>
-          </div>
+
         </section>
 
         <aside className="space-y-4">

@@ -62,4 +62,4 @@ export interface AssignmentHistory {
   created_at: string;
 }
 
-export type TabKey = 'schedule' | 'employees' | 'tasks' | 'leave' | 'holidays' | 'reports';
+export type TabKey = 'schedule' | 'employees' | 'tasks' | 'leave' | 'holidays' | 'reports' | 'frequency';
