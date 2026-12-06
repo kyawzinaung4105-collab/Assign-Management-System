@@ -100,4 +100,12 @@ const balancedResults = run(
 );
 assert.equal(balancedResults[0]?.employeeId, 'e3', 'the least-loaded employee must be preferred');
 
+const afterManualResults = run(
+  '2027-01-08',
+  [],
+  [assignment('2027-01-07', 'e1', 't1', true)],
+  [plan('2027-01-08', 't1', 1)],
+);
+assert.equal(afterManualResults[0]?.employeeId, 'e2', 'a prior-day manual assignment must count toward next-day balancing');
+
 console.log('scheduler tests passed');
