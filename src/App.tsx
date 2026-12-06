@@ -44,7 +44,7 @@ export default function App() {
             <li>VITE_SUPABASE_URL</li>
             <li>VITE_SUPABASE_ANON_KEY</li>
           </ul>
-          <p className="mt-5 text-sm leading-5 text-[#8b8d8c]">
+          <p className="mt-5 text-sm leading-5 text-[#596770]">
             Also apply the SQL migrations in <code>supabase/migrations</code> to the matching Supabase project. Setup details are in the repository README.
           </p>
         </section>
