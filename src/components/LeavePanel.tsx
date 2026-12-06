@@ -1,100 +1,142 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Plus, Trash2, Calendar, Pencil } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
-import type { Employee, LeaveEntry } from '@/types';
+import type { Employee, LeaveEntry, PublicHoliday } from '@/types';
 import AddLeaveModal from './AddLeaveModal';
 import EditLeaveModal from './EditLeaveModal';
 
-interface LeaveWithEmployee extends LeaveEntry { employeeName: string }
+interface LeaveGroup {
+  key: string;
+  employeeId: string;
+  employeeName: string;
+  leaveType: LeaveEntry['leave_type'];
+  leaveCategory: string | null;
+  duration: LeaveEntry['duration'];
+  halfDay: LeaveEntry['half_day'];
+  entries: LeaveEntry[];
+  from: string;
+  to: string;
+}
 
 interface Props {
   employees: Employee[];
   leaveEntries: LeaveEntry[];
+  holidays: PublicHoliday[];
   onRefetch: () => void;
 }
 
-export default function LeavePanel({ employees, leaveEntries, onRefetch }: Props) {
+function parseDate(value: string): Date {
+  return new Date(`${value}T00:00:00`);
+}
+
+function dateKey(date: Date): string {
+  return date.toISOString().slice(0, 10);
+}
+
+function isExcludedDate(date: string, holidayDates: Set<string>): boolean {
+  const day = parseDate(date).getDay();
+  return day === 0 || day === 6 || holidayDates.has(date);
+}
+
+function isNextWorkingDay(previous: string, current: string, holidayDates: Set<string>): boolean {
+  const next = parseDate(previous);
+  next.setDate(next.getDate() + 1);
+  while (isExcludedDate(dateKey(next), holidayDates)) next.setDate(next.getDate() + 1);
+  return dateKey(next) === current;
+}
+
+function formatDate(date: string): string {
+  return parseDate(date).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+}
+
+export default function LeavePanel({ employees, leaveEntries, holidays, onRefetch }: Props) {
   const [showAdd, setShowAdd] = useState(false);
   const [editing, setEditing] = useState<LeaveEntry | null>(null);
   const [filterEmp, setFilterEmp] = useState('');
 
-  const empMap = new Map(employees.map(e => [e.id, e.name]));
+  const empMap = new Map(employees.map(employee => [employee.id, employee.name]));
+  const holidayDates = new Set(holidays.map(holiday => holiday.date));
 
-  const enriched: LeaveWithEmployee[] = leaveEntries
-    .map(l => ({ ...l, employeeName: empMap.get(l.employee_id) ?? 'Unknown' }))
-    .filter(l => !filterEmp || l.employee_id === filterEmp)
-    .sort((a, b) => b.date.localeCompare(a.date));
+  const groups = useMemo<LeaveGroup[]>(() => {
+    const eligible = leaveEntries
+      .filter(entry => !filterEmp || entry.employee_id === filterEmp)
+      .filter(entry => !isExcludedDate(entry.date, holidayDates))
+      .sort((a, b) => a.date.localeCompare(b.date));
+    const grouped = new Map<string, LeaveGroup[]>();
 
-  const handleDelete = async (id: string) => {
-    await supabase.from('leave_entries').delete().eq('id', id);
+    for (const entry of eligible) {
+      const key = [entry.employee_id, entry.leave_type, entry.leave_category ?? '', entry.duration, entry.half_day ?? ''].join('|');
+      const employeeGroups = grouped.get(key) ?? [];
+      const current = employeeGroups[employeeGroups.length - 1];
+      if (current && isNextWorkingDay(current.to, entry.date, holidayDates)) {
+        current.entries.push(entry);
+        current.to = entry.date;
+      } else {
+        employeeGroups.push({
+          key: `${key}|${entry.date}`,
+          employeeId: entry.employee_id,
+          employeeName: empMap.get(entry.employee_id) ?? 'Unknown',
+          leaveType: entry.leave_type,
+          leaveCategory: entry.leave_category,
+          duration: entry.duration,
+          halfDay: entry.half_day,
+          entries: [entry],
+          from: entry.date,
+          to: entry.date,
+        });
+      }
+      grouped.set(key, employeeGroups);
+    }
+
+    return [...grouped.values()].flat().sort((a, b) => b.from.localeCompare(a.from));
+  }, [leaveEntries, filterEmp, holidays, empMap]);
+
+  const handleDelete = async (ids: string[]) => {
+    await supabase.from('leave_entries').delete().in('id', ids);
     onRefetch();
   };
 
   return (
-    <div className="max-w-2xl mx-auto p-6 space-y-6">
+    <div className="max-w-4xl mx-auto p-6 space-y-6">
       <div>
         <h2 className="text-lg font-bold text-slate-800 mb-1">Leave & Training</h2>
-        <p className="text-sm text-slate-500">Record staff leave or training. Full days are excluded from auto-assignment; half days remain available for the other part of the day.</p>
+        <p className="text-sm text-slate-500">Leave periods are grouped into one row. Public holidays and Saturdays/Sundays are excluded from the leave-day count.</p>
       </div>
 
       <div className="flex gap-3">
-        <select value={filterEmp} onChange={e => setFilterEmp(e.target.value)}
-          className="flex-1 border border-slate-200 rounded-lg px-3 py-2.5 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-300">
+        <select value={filterEmp} onChange={event => setFilterEmp(event.target.value)} className="flex-1 border border-slate-200 rounded-lg px-3 py-2.5 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-300">
           <option value="">All staff</option>
-          {employees.filter(e => e.is_active).map(e => <option key={e.id} value={e.id}>{e.name}</option>)}
+          {employees.filter(employee => employee.is_active).map(employee => <option key={employee.id} value={employee.id}>{employee.name}</option>)}
         </select>
-        <button onClick={() => setShowAdd(true)}
-          className="flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-white bg-slate-800 hover:bg-slate-700 rounded-lg transition-colors">
-          <Plus size={15} />
-          Add Leave / Training
-        </button>
+        <button onClick={() => setShowAdd(true)} className="flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-white bg-slate-800 hover:bg-slate-700 rounded-lg transition-colors"><Plus size={15} />Add Leave / Training</button>
       </div>
 
       <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
         <div className="px-5 py-3 border-b border-slate-100 flex items-center justify-between">
-          <h3 className="text-sm font-semibold text-slate-700">Records</h3>
-          <span className="text-sm text-slate-400">{enriched.length} records</span>
+          <h3 className="text-sm font-semibold text-slate-700">Leave periods</h3>
+          <span className="text-sm text-slate-500">{groups.length} periods</span>
         </div>
-        {enriched.length === 0 ? (
-          <div className="flex flex-col items-center py-10 text-slate-400">
-            <Calendar size={28} className="mb-2" />
-            <p className="text-sm">No leave or training records.</p>
-          </div>
+        {groups.length === 0 ? (
+          <div className="flex flex-col items-center py-10 text-slate-400"><Calendar size={28} className="mb-2" /><p className="text-sm">No leave or training records.</p></div>
         ) : (
-          <ul className="divide-y divide-slate-50">
-            {enriched.map(l => (
-              <li key={l.id} className="flex items-center justify-between px-5 py-3 hover:bg-slate-50/60 transition-colors">
-                <div className="flex items-center gap-3">
-                  <span className={`inline-flex items-center px-2.5 py-1 rounded-md text-sm font-semibold ${l.leave_type === 'Training' ? 'bg-amber-100 text-amber-700' : 'bg-red-100 text-red-700'}`}>
-                    {l.leave_type === 'Leave' ? l.leave_category ?? 'Leave' : 'Training'}
-                  </span>
-                  <div>
-                    <p className="text-sm font-medium text-slate-800">{l.employeeName}</p>
-                    <p className="text-sm text-slate-400">
-                      {new Date(l.date + 'T00:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' })} · {l.duration === 'Half' ? 'Half day · ' + l.half_day : 'Full day'}
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-1"><button onClick={() => setEditing(l)} title="Edit record"
-                  className="rounded-lg p-2 text-slate-400 transition-colors hover:bg-blue-50 hover:text-blue-600">
-                  <Pencil size={15} />
-                </button><button onClick={() => handleDelete(l.id)} title="Delete record"
-                  className="rounded-lg p-2 text-slate-400 transition-colors hover:bg-red-50 hover:text-red-500">
-                  <Trash2 size={15} />
-                </button></div>
-              </li>
-            ))}
-          </ul>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[680px] text-sm">
+              <thead><tr className="border-b border-slate-100 text-left text-slate-500"><th className="px-5 py-3 font-semibold">Staff</th><th className="px-3 py-3 font-semibold">Type</th><th className="px-3 py-3 font-semibold">Date range</th><th className="px-3 py-3 font-semibold">Days</th><th className="px-5 py-3 text-right font-semibold">Actions</th></tr></thead>
+              <tbody>{groups.map(group => (
+                <tr key={group.key} className="border-b border-slate-50 last:border-0 hover:bg-slate-50/60 transition-colors">
+                  <td className="px-5 py-3 font-medium text-slate-800">{group.employeeName}</td>
+                  <td className="px-3 py-3"><span className={`inline-flex items-center px-2.5 py-1 rounded-md text-sm font-semibold ${group.leaveType === 'Training' ? 'bg-amber-100 text-amber-700' : 'bg-red-100 text-red-700'}`}>{group.leaveType === 'Leave' ? group.leaveCategory ?? 'Leave' : 'Training'}</span></td>
+                  <td className="px-3 py-3 text-slate-700">{formatDate(group.from)}{group.from !== group.to ? ` – ${formatDate(group.to)}` : ''}<span className="block text-sm text-slate-500">{group.duration === 'Half' ? `Half day · ${group.halfDay}` : 'Full day'}</span></td>
+                  <td className="px-3 py-3 font-semibold text-slate-800">{group.entries.length}</td>
+                  <td className="px-5 py-3"><div className="flex items-center justify-end gap-1"><button onClick={() => setEditing(group.entries[0])} title="Edit record" className="rounded-lg p-2 text-slate-400 transition-colors hover:bg-blue-50 hover:text-blue-600"><Pencil size={15} /></button><button onClick={() => handleDelete(group.entries.map(entry => entry.id))} title="Delete leave period" className="rounded-lg p-2 text-slate-400 transition-colors hover:bg-red-50 hover:text-red-500"><Trash2 size={15} /></button></div></td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>
         )}
       </div>
 
-      {showAdd && (
-        <AddLeaveModal
-          employees={employees}
-          onClose={() => setShowAdd(false)}
-          onSaved={onRefetch}
-        />
-      )}
+      {showAdd && <AddLeaveModal employees={employees} holidays={holidays} onClose={() => setShowAdd(false)} onSaved={onRefetch} />}
       {editing && <EditLeaveModal employees={employees} entry={editing} onClose={() => setEditing(null)} onSaved={onRefetch} />}
     </div>
   );

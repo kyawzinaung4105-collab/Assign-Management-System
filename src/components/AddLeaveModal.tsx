@@ -1,17 +1,18 @@
 import { useState } from 'react';
 import { X, Calendar } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
-import type { Employee } from '@/types';
+import type { Employee, PublicHoliday } from '@/types';
 
 const STANDARD_LEAVE_CATEGORIES = ['Casual Leave', 'Annual Leave', 'Medical Leave', 'Exam Leave', 'Unpaid Leave'] as const;
 
 interface Props {
   employees: Employee[];
+  holidays: PublicHoliday[];
   onClose: () => void;
   onSaved: () => void;
 }
 
-export default function AddLeaveModal({ employees, onClose, onSaved }: Props) {
+export default function AddLeaveModal({ employees, holidays, onClose, onSaved }: Props) {
   const [employeeId, setEmployeeId] = useState('');
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
@@ -34,15 +35,21 @@ export default function AddLeaveModal({ employees, onClose, onSaved }: Props) {
     const end = dateTo || dateFrom;
     const start = new Date(dateFrom + 'T00:00:00');
     const endDate = new Date(end + 'T00:00:00');
+    const holidayDates = new Set(holidays.map(holiday => holiday.date));
     const rows: { employee_id: string; date: string; leave_type: string; leave_category: string | null; duration: string; half_day: string | null }[] = [];
     const current = new Date(start);
     while (current <= endDate) {
       const year = current.getFullYear();
       const month = String(current.getMonth() + 1).padStart(2, '0');
       const day = String(current.getDate()).padStart(2, '0');
+      const dateKey = `${year}-${month}-${day}`;
+      if (current.getDay() === 0 || current.getDay() === 6 || holidayDates.has(dateKey)) {
+        current.setDate(current.getDate() + 1);
+        continue;
+      }
       rows.push({
         employee_id: employeeId,
-        date: `${year}-${month}-${day}`,
+        date: dateKey,
         leave_type: leaveType,
         leave_category: leaveType === 'Leave' ? finalLeaveCategory : null,
         duration,
@@ -51,6 +58,7 @@ export default function AddLeaveModal({ employees, onClose, onSaved }: Props) {
       current.setDate(current.getDate() + 1);
     }
 
+    if (rows.length === 0) { setSaving(false); setErr('The selected range contains no working days.'); return; }
     const { error } = await supabase.from('leave_entries').upsert(rows, { onConflict: 'employee_id,date' });
     setSaving(false);
     if (error) { setErr(error.message); return; }
