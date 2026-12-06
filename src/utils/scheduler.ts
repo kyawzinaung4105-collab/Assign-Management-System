@@ -92,14 +92,16 @@ export function autoAssignDate(
     if (assignment.date < startDate || assignment.date >= date) continue;
     const counts = countByEmployee.get(assignment.employee_id);
     if (!counts) continue;
-    if (leaveEntries.some(entry => entry.date === assignment.date && entry.employee_id === assignment.employee_id && entry.duration === 'Full')) continue;
-    counts.total += 1;
-    counts.byTask.set(assignment.task_type_id, (counts.byTask.get(assignment.task_type_id) ?? 0) + 1);
+    const assignmentLeave = leaveEntries.find(entry => entry.date === assignment.date && entry.employee_id === assignment.employee_id);
+    if (assignmentLeave?.duration === 'Full') continue;
+    const workload = assignmentLeave?.duration === 'Half' ? 0.5 : 1;
+    counts.total += workload;
+    counts.byTask.set(assignment.task_type_id, (counts.byTask.get(assignment.task_type_id) ?? 0) + workload);
     if (assignment.date >= targetMonthStart) {
-      counts.byMonthTask.set(assignment.task_type_id, (counts.byMonthTask.get(assignment.task_type_id) ?? 0) + 1);
+      counts.byMonthTask.set(assignment.task_type_id, (counts.byMonthTask.get(assignment.task_type_id) ?? 0) + workload);
     }
     if (assignment.date >= weekStart) {
-      counts.byWeekTask.set(assignment.task_type_id, (counts.byWeekTask.get(assignment.task_type_id) ?? 0) + 1);
+      counts.byWeekTask.set(assignment.task_type_id, (counts.byWeekTask.get(assignment.task_type_id) ?? 0) + workload);
     }
     if (!counts.lastDate || assignment.date > counts.lastDate) counts.lastDate = assignment.date;
   }

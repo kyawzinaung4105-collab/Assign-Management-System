@@ -65,7 +65,7 @@ export default function ScheduleGrid({ employees, taskTypes, leaveEntries, holid
   const assignmentMap = new Map<string, DailyAssignment>();
   const taskMap = new Map(taskTypes.map(task => [task.id, task]));
   const callPlanMap = new Map<string, DailyCallPlan[]>();
-  const halfDayKeys = new Set(leaveEntries.filter(leave => leave.duration === 'Half').map(leave => `${leave.date}__${leave.employee_id}`));
+  const leaveWeight = new Map(leaveEntries.map(leave => [`${leave.date}__${leave.employee_id}`, leave.duration === 'Full' ? 0 : 0.5]));
   const isDateClosed = (date: string) => holidayMap.has(date) || (parseLocalDate(date).getDay() === 6 && !workingSaturdayMap.has(date));
 
   for (const leave of leaveEntries) leaveMap.set(`${leave.date}__${leave.employee_id}`, leave);
@@ -75,7 +75,9 @@ export default function ScheduleGrid({ employees, taskTypes, leaveEntries, holid
     employee,
     counts: activeTasks.map(task => ({
       task,
-      count: assignments.filter(assignment => assignment.employee_id === employee.id && assignment.task_type_id === task.id && frequencyDateKeys.has(assignment.date) && !halfDayKeys.has(`${assignment.date}__${employee.id}`)).length,
+      count: assignments
+        .filter(assignment => assignment.employee_id === employee.id && assignment.task_type_id === task.id && frequencyDateKeys.has(assignment.date))
+        .reduce((total, assignment) => total + (leaveWeight.has(`${assignment.date}__${employee.id}`) ? leaveWeight.get(`${assignment.date}__${employee.id}`)! : 1), 0),
     })).filter(item => item.count > 0),
   }));
 
