@@ -2,6 +2,9 @@ export interface Employee {
   id: string;
   employee_code: string | null;
   name: string;
+  join_date: string | null;
+  leave_date: string | null;
+  exit_reason: 'Resign' | 'Absconded' | 'Urgent Resign' | null;
   is_active: boolean;
   sort_order: number;
 }
