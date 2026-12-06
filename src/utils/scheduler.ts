@@ -10,6 +10,7 @@ interface Candidate {
   employeeId: string;
   taskTypeId: string;
   totalLoad: number;
+  monthlyTaskLoad: number;
   sameTaskLoad: number;
   weeklyTaskLoad: number;
   daysSinceLastAssignment: number;
@@ -25,10 +26,12 @@ function dateDistance(from: string, to: string): number {
 }
 
 function compareCandidates(a: Candidate, b: Candidate): number {
-  // The order is the published policy: spread total work first, then repeat
-  // the same task as little as possible, then use recent task frequency,
-  // then give the stable roster order the final deterministic tie-break.
-  return a.totalLoad - b.totalLoad
+  // The order is the published policy: first close the monthly gap for the
+  // requested task, then spread total work, then avoid weekly/all-time repeats.
+  // This keeps manual task changes in the same fairness calculation as auto
+  // assignments while still giving the roster a deterministic tie-break.
+  return a.monthlyTaskLoad - b.monthlyTaskLoad
+    || a.totalLoad - b.totalLoad
     || a.sameTaskLoad - b.sameTaskLoad
     || a.weeklyTaskLoad - b.weeklyTaskLoad
     || b.daysSinceLastAssignment - a.daysSinceLastAssignment
@@ -74,22 +77,27 @@ export function autoAssignDate(
     .sort((a, b) => a.sort_order - b.sort_order || a.id.localeCompare(b.id));
   if (available.length === 0) return [];
 
-  const countByEmployee = new Map<string, { total: number; byTask: Map<string, number>; byWeekTask: Map<string, number>; lastDate: string | null }>();
+  const countByEmployee = new Map<string, { total: number; byTask: Map<string, number>; byMonthTask: Map<string, number>; byWeekTask: Map<string, number>; lastDate: string | null }>();
   for (const employee of available) {
-    countByEmployee.set(employee.id, { total: 0, byTask: new Map(), byWeekTask: new Map(), lastDate: null });
+    countByEmployee.set(employee.id, { total: 0, byTask: new Map(), byMonthTask: new Map(), byWeekTask: new Map(), lastDate: null });
   }
 
   const targetWeekStart = localDate(date);
   const dayOfWeek = targetWeekStart.getDay();
   targetWeekStart.setDate(targetWeekStart.getDate() - (dayOfWeek === 0 ? 6 : dayOfWeek - 1));
   const weekStart = `${targetWeekStart.getFullYear()}-${String(targetWeekStart.getMonth() + 1).padStart(2, '0')}-${String(targetWeekStart.getDate()).padStart(2, '0')}`;
+  const targetMonthStart = `${localDate(date).getFullYear()}-${String(localDate(date).getMonth() + 1).padStart(2, '0')}-01`;
 
   for (const assignment of existingAssignments) {
     if (assignment.date < startDate || assignment.date >= date) continue;
     const counts = countByEmployee.get(assignment.employee_id);
     if (!counts) continue;
+    if (leaveEntries.some(entry => entry.date === assignment.date && entry.employee_id === assignment.employee_id && entry.duration === 'Full')) continue;
     counts.total += 1;
     counts.byTask.set(assignment.task_type_id, (counts.byTask.get(assignment.task_type_id) ?? 0) + 1);
+    if (assignment.date >= targetMonthStart) {
+      counts.byMonthTask.set(assignment.task_type_id, (counts.byMonthTask.get(assignment.task_type_id) ?? 0) + 1);
+    }
     if (assignment.date >= weekStart) {
       counts.byWeekTask.set(assignment.task_type_id, (counts.byWeekTask.get(assignment.task_type_id) ?? 0) + 1);
     }
@@ -116,6 +124,7 @@ export function autoAssignDate(
           employeeId: employee.id,
           taskTypeId: task.id,
           totalLoad: counts.total,
+          monthlyTaskLoad: counts.byMonthTask.get(task.id) ?? 0,
           sameTaskLoad: counts.byTask.get(task.id) ?? 0,
           weeklyTaskLoad: counts.byWeekTask.get(task.id) ?? 0,
           daysSinceLastAssignment: counts.lastDate ? dateDistance(counts.lastDate, date) : Number.MAX_SAFE_INTEGER,

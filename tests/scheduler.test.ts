@@ -108,4 +108,28 @@ const afterManualResults = run(
 );
 assert.equal(afterManualResults[0]?.employeeId, 'e2', 'a prior-day manual assignment must count toward next-day balancing');
 
+const monthlyTaskResults = run(
+  '2027-01-08',
+  [],
+  [assignment('2027-01-07', 'e1', 't1'), assignment('2027-01-07', 'e2', 't2')],
+  [plan('2027-01-08', 't1', 1)],
+);
+assert.notEqual(monthlyTaskResults[0]?.employeeId, 'e1', 'monthly task gaps must be closed before repeating a task for the same employee');
+
+const changedTaskResults = run(
+  '2027-01-08',
+  [],
+  [assignment('2027-01-07', 'e1', 't2', true)],
+  [plan('2027-01-08', 't2', 1)],
+);
+assert.notEqual(changedTaskResults[0]?.employeeId, 'e1', 'a manual Post-to-Miss change must count as Miss for monthly fairness');
+
+const leaveAfterAssignmentResults = run(
+  '2027-01-08',
+  [leave('2027-01-07', 'e1')],
+  [assignment('2027-01-07', 'e1', 't1')],
+  [plan('2027-01-08', 't1', 1)],
+);
+assert.equal(leaveAfterAssignmentResults[0]?.employeeId, 'e1', 'an assignment on a later-added full-day leave must not count as completed work');
+
 console.log('scheduler tests passed');
