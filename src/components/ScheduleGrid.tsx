@@ -79,12 +79,6 @@ export default function ScheduleGrid({ employees, taskTypes, leaveEntries, holid
     })).filter(item => item.count > 0),
   }));
 
-  const isDateFullyAssigned = (date: string) => {
-    if (isDateClosed(date)) return true;
-    const unavailable = new Set(leaveEntries.filter(leave => leave.date === date && leave.duration === 'Full').map(leave => leave.employee_id));
-    return activeEmployees.every(employee => unavailable.has(employee.id) || assignmentMap.has(`${date}__${employee.id}`));
-  };
-
   const assignedCount = (date: string) => activeEmployees.filter(employee => { const leave = leaveMap.get(`${date}__${employee.id}`); return leave?.duration === 'Full' || assignmentMap.has(`${date}__${employee.id}`); }).length;
 
   const handleAutoAssignDate = async (date: string) => {
@@ -130,35 +124,56 @@ export default function ScheduleGrid({ employees, taskTypes, leaveEntries, holid
 
   const handleAutoAssignAll = async () => {
     setAssigning('all');
-    const workingAssignments = [...assignments];
+    let workingAssignments = [...assignments];
     for (const date of dates) {
       const dateString = toDateStr(date);
-      if (!isLockedDate(dateString) && !isDateClosed(dateString) && !isDateFullyAssigned(dateString) && (callPlanMap.get(dateString)?.length ?? 0) > 0) {
-        const results = autoAssignDate(dateString, activeEmployees, activeTasks, leaveEntries, workingAssignments, callPlans, holidays, workingSaturdays, PLANNER_START_DATE);
-        if (results.length > 0) {
-          const { error } = await supabase.from('daily_assignments').upsert(
-            results.map(result => ({ date: dateString, employee_id: result.employeeId, task_type_id: result.taskTypeId, is_manual: false })),
-            { onConflict: 'date,employee_id' }
-          );
-          if (!error) {
-            workingAssignments.push(...results.map(result => ({
-              id: `generated-${dateString}-${result.employeeId}`,
-              date: dateString,
-              employee_id: result.employeeId,
-              task_type_id: result.taskTypeId,
-              is_manual: false,
-            })));
-            await supabase.from('assignment_history').insert(results.map(result => ({
-              date: dateString,
-              employee_id: result.employeeId,
-              previous_task_type_id: null,
-              new_task_type_id: result.taskTypeId,
-              source: 'automatic' as const,
-              reason: null,
-            })));
-          }
-        }
+      if (isLockedDate(dateString) || isDateClosed(dateString) || (callPlanMap.get(dateString)?.length ?? 0) === 0) continue;
+
+      const previousAutomatic = workingAssignments.filter(
+        assignment => assignment.date === dateString && !assignment.is_manual,
+      );
+      const { error: clearError } = await supabase.from('daily_assignments')
+        .delete().eq('date', dateString).eq('is_manual', false);
+      if (clearError) {
+        console.error(clearError);
+        continue;
       }
+
+      const assignmentsForGeneration = workingAssignments.filter(
+        assignment => assignment.date !== dateString || assignment.is_manual,
+      );
+      workingAssignments = assignmentsForGeneration;
+      const results = autoAssignDate(dateString, activeEmployees, activeTasks, leaveEntries, assignmentsForGeneration, callPlans, holidays, workingSaturdays, PLANNER_START_DATE);
+      if (results.length === 0) continue;
+
+      const { error } = await supabase.from('daily_assignments').upsert(
+        results.map(result => ({ date: dateString, employee_id: result.employeeId, task_type_id: result.taskTypeId, is_manual: false })),
+        { onConflict: 'date,employee_id' },
+      );
+      if (error) {
+        console.error(error);
+        continue;
+      }
+
+      const previousByEmployee = new Map(previousAutomatic.map(assignment => [assignment.employee_id, assignment.task_type_id]));
+      const changedResults = results.filter(result => previousByEmployee.get(result.employeeId) !== result.taskTypeId);
+      if (changedResults.length > 0) {
+        await supabase.from('assignment_history').insert(changedResults.map(result => ({
+          date: dateString,
+          employee_id: result.employeeId,
+          previous_task_type_id: previousByEmployee.get(result.employeeId) ?? null,
+          new_task_type_id: result.taskTypeId,
+          source: 'automatic' as const,
+          reason: null,
+        })));
+      }
+      workingAssignments.push(...results.map(result => ({
+        id: `generated-${dateString}-${result.employeeId}`,
+        date: dateString,
+        employee_id: result.employeeId,
+        task_type_id: result.taskTypeId,
+        is_manual: false,
+      })));
     }
     setAssigning(null);
     onRefetch();
