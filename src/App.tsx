@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { Users, Tag, CalendarX, Calendar, LayoutGrid, PanelLeft, FileBarChart2, type LucideIcon } from 'lucide-react';
 import { isSupabaseConfigured } from '@/lib/supabase';
 import { useScheduleData } from '@/hooks/useScheduleData';
-import { addDays } from '@/utils/dateUtils';
 import ScheduleGrid from '@/components/ScheduleGrid';
 import EmployeesPanel from '@/components/EmployeesPanel';
 import TaskTypesPanel from '@/components/TaskTypesPanel';
@@ -26,10 +25,9 @@ const NAV_ITEMS: { key: TabKey; label: string; caption: string; icon: LucideIcon
 export default function App() {
   const [tab, setTab] = useState<TabKey>('schedule');
   const rangeStart = new Date(`${PLANNER_START_DATE}T00:00:00`);
-  const rangeEnd = addDays(rangeStart, 90);
 
   const { employees, taskTypes, leaveEntries, holidays, workingWeekendDays, assignments, callPlans, loading, error, refetch } =
-    useScheduleData(rangeStart, rangeEnd);
+    useScheduleData(rangeStart);
 
   const activeNav = NAV_ITEMS.find(item => item.key === tab) ?? NAV_ITEMS[0];
 

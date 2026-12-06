@@ -17,7 +17,7 @@ export interface ScheduleData {
   refetch: () => Promise<void>;
 }
 
-export function useScheduleData(rangeStart: Date, rangeEnd: Date): ScheduleData {
+export function useScheduleData(rangeStart: Date): ScheduleData {
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [taskTypes, setTaskTypes] = useState<TaskType[]>([]);
   const [leaveEntries, setLeaveEntries] = useState<LeaveEntry[]>([]);
@@ -30,7 +30,6 @@ export function useScheduleData(rangeStart: Date, rangeEnd: Date): ScheduleData 
 
   const historyStart = PLANNER_START_DATE;
   const startStr = toDateStr(rangeStart);
-  const endStr = toDateStr(rangeEnd);
 
   const fetchAll = useCallback(async () => {
     setLoading(true);
@@ -44,11 +43,11 @@ export function useScheduleData(rangeStart: Date, rangeEnd: Date): ScheduleData 
       const [empRes, taskRes, leaveRes, holRes, workingWeekendRes, assignRes, callPlanRes] = await Promise.all([
         supabase.from('employees').select('*').order('sort_order'),
         supabase.from('task_types').select('*').order('sort_order'),
-        supabase.from('leave_entries').select('*').gte('date', startStr).lte('date', endStr),
+        supabase.from('leave_entries').select('*').gte('date', startStr),
         supabase.from('public_holidays').select('*').order('date'),
         supabase.from('working_saturdays').select('*').order('date'),
         supabase.from('daily_assignments').select('*').gte('date', historyStart),
-        supabase.from('daily_call_plans').select('*').gte('date', startStr).lte('date', endStr),
+        supabase.from('daily_call_plans').select('*').gte('date', startStr),
       ]);
 
       if (empRes.error) throw empRes.error;
@@ -71,7 +70,7 @@ export function useScheduleData(rangeStart: Date, rangeEnd: Date): ScheduleData 
     } finally {
       setLoading(false);
     }
-  }, [startStr, endStr, historyStart]);
+  }, [startStr, historyStart]);
 
   useEffect(() => { fetchAll(); }, [fetchAll]);
 
