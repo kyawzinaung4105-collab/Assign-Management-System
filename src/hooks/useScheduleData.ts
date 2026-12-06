@@ -47,7 +47,7 @@ export function useScheduleData(rangeStart: Date, rangeEnd: Date): ScheduleData 
         supabase.from('leave_entries').select('*').gte('date', startStr).lte('date', endStr),
         supabase.from('public_holidays').select('*').order('date'),
         supabase.from('working_saturdays').select('*').order('date'),
-        supabase.from('daily_assignments').select('*').gte('date', historyStart).lte('date', endStr),
+        supabase.from('daily_assignments').select('*').gte('date', historyStart),
         supabase.from('daily_call_plans').select('*').gte('date', startStr).lte('date', endStr),
       ]);
 
