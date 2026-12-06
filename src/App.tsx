@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Users, Tag, CalendarX, Calendar, LayoutGrid, Settings2, PanelLeft, Clock3, CircleHelp, FileBarChart2, FileSpreadsheet, type LucideIcon } from 'lucide-react';
+import { useState } from 'react';
+import { Users, Tag, CalendarX, Calendar, LayoutGrid, PanelLeft, FileBarChart2, type LucideIcon } from 'lucide-react';
 import { isSupabaseConfigured } from '@/lib/supabase';
 import { useScheduleData } from '@/hooks/useScheduleData';
 import { addDays } from '@/utils/dateUtils';
@@ -9,7 +9,6 @@ import TaskTypesPanel from '@/components/TaskTypesPanel';
 import HolidaysPanel from '@/components/HolidaysPanel';
 import LeavePanel from '@/components/LeavePanel';
 import ReportPanel from '@/components/ReportPanel';
-import ImportPanel from '@/components/ImportPanel';
 import type { TabKey } from '@/types';
 import { PLANNER_START_DATE } from '@/config/planner';
 
@@ -20,19 +19,12 @@ const NAV_ITEMS: { key: TabKey; label: string; caption: string; icon: LucideIcon
   { key: 'leave', label: 'Leave & training', caption: 'Availability', icon: Calendar },
   { key: 'holidays', label: 'Holidays', caption: 'Calendar exceptions', icon: CalendarX },
   { key: 'reports', label: 'Reports', caption: 'Saved assignments', icon: FileBarChart2 },
-  { key: 'import', label: 'Import Excel', caption: 'Load history', icon: FileSpreadsheet },
 ];
 
 export default function App() {
   const [tab, setTab] = useState<TabKey>('schedule');
-  const [now, setNow] = useState(() => new Date());
   const rangeStart = new Date(Math.max(new Date().getTime(), new Date(`${PLANNER_START_DATE}T00:00:00`).getTime()));
   const rangeEnd = addDays(rangeStart, 90);
-
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(new Date()), 60_000);
-    return () => window.clearInterval(timer);
-  }, []);
 
   const { employees, taskTypes, leaveEntries, holidays, workingWeekendDays, assignments, callPlans, loading, error, refetch } =
     useScheduleData(rangeStart, rangeEnd);
@@ -72,12 +64,8 @@ export default function App() {
           </div>
           <div className="min-w-0">
             <h1 className="font-bold text-sm sm:text-base tracking-tight truncate">Staff Assignment Planner</h1>
-            <p className="text-[11px] text-white/50 flex items-center gap-1.5"><span>Not published</span><span>•</span><Clock3 size={10} />{now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}</p>
           </div>
         </div>
-        <button className="bg-[#faf9f6] text-[#252525] px-3.5 py-2 rounded-lg text-sm font-semibold shadow-sm hover:bg-white transition-colors">
-          Publish
-        </button>
       </header>
 
       <div className="flex min-h-[calc(100vh-4rem)]">
@@ -101,10 +89,6 @@ export default function App() {
               );
             })}
           </nav>
-          <div className="mt-auto p-4 space-y-2 text-[11px] text-[#8491a4] border-t border-white/10">
-            <div className="flex items-center gap-2"><Settings2 size={13} /> Planner settings</div>
-            <div className="flex items-center gap-2"><CircleHelp size={13} /> How assignment works</div>
-          </div>
         </aside>
 
         <main className="flex-1 min-w-0 overflow-hidden">
@@ -128,7 +112,6 @@ export default function App() {
             {tab === 'tasks' && <div className="overflow-y-auto"><TaskTypesPanel taskTypes={taskTypes} onRefetch={refetch} /></div>}
             {tab === 'holidays' && <div className="overflow-y-auto"><HolidaysPanel holidays={holidays} workingWeekendDays={workingWeekendDays} onRefetch={refetch} /></div>}
             {tab === 'reports' && <div className="overflow-y-auto"><ReportPanel employees={employees} taskTypes={taskTypes} /></div>}
-            {tab === 'import' && <div className="overflow-y-auto"><ImportPanel employees={employees} taskTypes={taskTypes} onRefetch={refetch} /></div>}
           </div>
         </main>
       </div>
