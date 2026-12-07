@@ -43,7 +43,7 @@ export default function HolidaysPanel({ holidays, workingWeekendDays, onRefetch 
   const sortedWorkingWeekendDays = [...workingWeekendDays].sort((a, b) => a.date.localeCompare(b.date));
 
   return (
-    <div className="max-w-3xl mx-auto p-6 space-y-6">
+    <div className="max-w-3xl mx-auto p-3 sm:p-6 space-y-5 sm:space-y-6">
       <div>
         <h2 className="text-lg font-bold text-slate-800 mb-1">Calendar exceptions</h2>
         <p className="text-sm text-slate-500">Public holidays are always closed. Weekend days are closed by default and can be opened only by adding them as a Working Weekend Day.</p>

@@ -45,7 +45,7 @@ export default function AssignOverrideModal({ date, employee, taskTypes, existin
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-xl shadow-2xl w-full max-w-sm">
+      <div className="bg-white rounded-xl shadow-2xl w-full max-w-sm max-h-[calc(100vh-2rem)] overflow-y-auto">
         <div className="flex items-center justify-between p-5 border-b border-slate-100">
           <div>
             <p className="text-sm text-slate-500 font-medium uppercase tracking-wide">Manual Override</p>

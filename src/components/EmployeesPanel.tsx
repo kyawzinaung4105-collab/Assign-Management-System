@@ -202,13 +202,13 @@ export default function EmployeesPanel({ employees, onRefetch }: Props) {
   };
 
   return (
-    <div className="max-w-5xl mx-auto p-6 space-y-6">
+    <div className="max-w-5xl mx-auto p-3 sm:p-6 space-y-5 sm:space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div><h2 className="text-lg font-bold text-slate-800 mb-1">Staff Members</h2><p className="text-sm text-slate-500">Track each staff member&apos;s joining date, leaving date, current status, and exit reason.</p></div>
         <div className="flex flex-wrap items-center gap-2"><input ref={importRef} type="file" accept=".csv,text/csv" onChange={handleImport} className="hidden" /><button onClick={handleDownloadTemplate} className="flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"><Download size={14} />Template</button><button onClick={() => importRef.current?.click()} disabled={saving} className="flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"><Upload size={14} />Import</button><button onClick={handleExport} disabled={employees.length === 0} className="flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"><Download size={14} />Export</button></div>
       </div>
 
-      <div className="bg-white rounded-xl border border-slate-200 p-5">
+      <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5">
         <h3 className="text-sm font-semibold text-slate-700 mb-3">Add New Staff Member</h3>
         <div className="grid grid-cols-1 sm:grid-cols-[140px_1fr_155px_auto] gap-2"><input value={code} onChange={e => setCode(e.target.value.replace(/\D/g, ''))} placeholder="Staff ID e.g. 001" inputMode="numeric" maxLength={20} className="border border-slate-200 rounded-lg px-3 py-2.5 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-300" /><input value={name} onChange={e => setName(e.target.value)} onKeyDown={e => e.key === 'Enter' && handleAdd()} placeholder="Full name..." className="border border-slate-200 rounded-lg px-3 py-2.5 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-300" /><input type="date" value={joinDate} onChange={e => setJoinDate(e.target.value)} aria-label="Join date" className="border border-slate-200 rounded-lg px-3 py-2.5 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-300" /><button onClick={handleAdd} disabled={saving || !name.trim()} className="flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium text-white bg-slate-800 hover:bg-slate-700 rounded-lg transition-colors disabled:opacity-50"><Plus size={15} />{saving ? 'Adding...' : 'Add'}</button></div>
         {err && <p className={`mt-2 text-sm ${err.startsWith('Imported') ? 'text-green-600' : 'text-red-500'}`}>{err}</p>}

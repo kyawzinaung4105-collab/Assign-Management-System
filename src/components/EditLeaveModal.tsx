@@ -49,7 +49,7 @@ export default function EditLeaveModal({ employees, entry, onClose, onSaved }: P
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <div className="w-full max-w-lg rounded-xl bg-white shadow-2xl">
+      <div className="w-full max-w-lg max-h-[calc(100vh-2rem)] overflow-y-auto rounded-xl bg-white shadow-2xl">
         <div className="flex items-center justify-between border-b border-slate-100 p-5">
           <div className="flex items-center gap-2"><Calendar size={18} className="text-slate-500" /><h3 className="text-base font-semibold text-slate-800">Edit Leave / Training</h3></div>
           <button onClick={onClose} className="rounded-lg p-2 transition-colors hover:bg-slate-100"><X size={18} className="text-slate-500" /></button>

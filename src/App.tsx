@@ -54,7 +54,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-[#f4f2ed] text-[#20252b]">
-      <header className="h-16 bg-[#252525] text-white flex items-center justify-between px-4 sm:px-6 shadow-sm">
+      <header className="min-h-16 bg-[#252525] text-white flex items-center justify-between px-3 py-3 sm:px-6 shadow-sm">
         <div className="flex items-center gap-3 min-w-0">
           <div className="w-9 h-9 rounded-lg bg-[#1b2534] border border-white/10 flex items-center justify-center">
             <div className="relative w-4 h-4">
@@ -91,12 +91,12 @@ export default function App() {
           </nav>
         </aside>
 
-        <main className="flex-1 min-w-0 overflow-hidden">
-          <div className="lg:hidden flex gap-1 overflow-x-auto bg-[#1a2533] px-3 py-2">
-            {NAV_ITEMS.map(item => { const Icon = item.icon; return <button key={item.key} onClick={() => setTab(item.key)} className={`flex items-center gap-2 whitespace-nowrap px-3 py-2 rounded-md text-sm font-medium ${tab === item.key ? 'bg-[#42536c] text-white' : 'text-[#a9b3c1]'}`}><Icon size={13} />{item.label}</button>; })}
+        <main className="flex-1 min-w-0 overflow-x-hidden">
+          <div className="lg:hidden flex gap-1 overflow-x-auto bg-[#1a2533] px-2 py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {NAV_ITEMS.map(item => { const Icon = item.icon; return <button key={item.key} onClick={() => setTab(item.key)} className={`flex shrink-0 items-center gap-2 whitespace-nowrap px-3 py-2 rounded-md text-sm font-medium ${tab === item.key ? 'bg-[#42536c] text-white' : 'text-[#a9b3c1]'}`}><Icon size={13} />{item.label}</button>; })}
           </div>
-          <div className="px-4 py-5 sm:px-6 lg:px-8 lg:py-7 max-w-[1500px] mx-auto">
-            <div className="flex items-end justify-between mb-5">
+          <div className="px-3 py-4 sm:px-6 sm:py-5 lg:px-8 lg:py-7 max-w-[1500px] mx-auto">
+            <div className="flex flex-wrap items-end justify-between gap-3 mb-5">
               <div>
                 <p className="text-sm uppercase tracking-[0.2em] text-[#9b8879] font-bold">Operations / {rangeStart.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</p>
                 <h2 className="mt-1 text-2xl sm:text-[30px] leading-tight tracking-[-0.03em] font-semibold text-[#20252b]">{activeNav.label}</h2>

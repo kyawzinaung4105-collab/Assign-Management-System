@@ -56,7 +56,7 @@ export default function CallPlanModal({ date, taskTypes, plans, onClose, onSaved
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-xl shadow-2xl w-full max-w-md">
+      <div className="bg-white rounded-xl shadow-2xl w-full max-w-md max-h-[calc(100vh-2rem)] overflow-y-auto">
         <div className="flex items-center justify-between p-5 border-b border-slate-100">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 bg-blue-50 text-blue-600 rounded-lg flex items-center justify-center"><PhoneCall size={18} /></div>

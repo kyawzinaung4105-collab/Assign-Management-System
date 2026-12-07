@@ -100,18 +100,18 @@ export default function LeavePanel({ employees, leaveEntries, holidays, onRefetc
   };
 
   return (
-    <div className="max-w-4xl mx-auto p-6 space-y-6">
+    <div className="max-w-4xl mx-auto p-3 sm:p-6 space-y-5 sm:space-y-6">
       <div>
         <h2 className="text-lg font-bold text-slate-800 mb-1">Leave & Training</h2>
         <p className="text-sm text-slate-500">Leave periods are grouped into one row. Public holidays and Saturdays/Sundays are excluded from the leave-day count.</p>
       </div>
 
-      <div className="flex gap-3">
+      <div className="flex flex-col sm:flex-row gap-3">
         <select value={filterEmp} onChange={event => setFilterEmp(event.target.value)} className="flex-1 border border-slate-200 rounded-lg px-3 py-2.5 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-300">
           <option value="">All staff</option>
           {employees.filter(employee => employee.is_active).map(employee => <option key={employee.id} value={employee.id}>{employee.name}</option>)}
         </select>
-        <button onClick={() => setShowAdd(true)} className="flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-white bg-slate-800 hover:bg-slate-700 rounded-lg transition-colors"><Plus size={15} />Add Leave / Training</button>
+        <button onClick={() => setShowAdd(true)} className="w-full sm:w-auto justify-center flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-white bg-slate-800 hover:bg-slate-700 rounded-lg transition-colors"><Plus size={15} />Add Leave / Training</button>
       </div>
 
       <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">

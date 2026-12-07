@@ -63,22 +63,22 @@ export default function TaskTypesPanel({ taskTypes, onRefetch }: Props) {
   };
 
   return (
-    <div className="max-w-2xl mx-auto p-6 space-y-6">
+    <div className="max-w-2xl mx-auto p-3 sm:p-6 space-y-5 sm:space-y-6">
       <div>
         <h2 className="text-lg font-bold text-slate-800 mb-1">Task Types</h2>
         <p className="text-sm text-slate-500">Define the types of work that can be assigned to staff each day.</p>
       </div>
 
-      <div className="bg-white rounded-xl border border-slate-200 p-5">
+      <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5">
         <h3 className="text-sm font-semibold text-slate-700 mb-3">Add New Task Type</h3>
-        <div className="flex gap-2 items-end">
+        <div className="flex flex-col sm:flex-row gap-2 sm:items-end">
           <div className="flex-1">
             <input value={name} onChange={e => setName(e.target.value)}
               onKeyDown={e => e.key === 'Enter' && handleAdd()}
               placeholder="Task name..."
               className="w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-300" />
           </div>
-          <div className="flex gap-1.5 pb-0.5">
+          <div className="flex flex-wrap gap-1.5 pb-0.5">
             {PRESET_COLORS.map(c => (
               <button key={c} onClick={() => setColor(c)}
                 className={`w-7 h-7 rounded-full border-2 transition-all ${color === c ? 'border-slate-800 scale-110' : 'border-transparent hover:scale-105'}`}
@@ -86,7 +86,7 @@ export default function TaskTypesPanel({ taskTypes, onRefetch }: Props) {
             ))}
           </div>
           <button onClick={handleAdd} disabled={saving || !name.trim()}
-            className="flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-white bg-slate-800 hover:bg-slate-700 rounded-lg transition-colors disabled:opacity-50">
+            className="w-full sm:w-auto justify-center flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-white bg-slate-800 hover:bg-slate-700 rounded-lg transition-colors disabled:opacity-50">
             <Plus size={15} />
             {saving ? '...' : 'Add'}
           </button>
