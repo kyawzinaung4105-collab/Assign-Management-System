@@ -13,7 +13,7 @@ interface Props {
 }
 
 export default function AddLeaveModal({ employees, holidays, onClose, onSaved }: Props) {
-  const [employeeId, setEmployeeId] = useState('');
+  const [selectedEmployeeIds, setSelectedEmployeeIds] = useState<string[]>([]);
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [leaveType, setLeaveType] = useState<'Leave' | 'Training'>('Leave');
@@ -25,10 +25,24 @@ export default function AddLeaveModal({ employees, holidays, onClose, onSaved }:
   const [err, setErr] = useState('');
 
   const active = employees.filter(employee => employee.is_active);
+  const selectedEmployeeIdSet = new Set(selectedEmployeeIds);
+
+  const toggleEmployee = (employeeId: string) => {
+    setSelectedEmployeeIds(current => current.includes(employeeId)
+      ? current.filter(id => id !== employeeId)
+      : [...current, employeeId]);
+  };
 
   const handleSave = async () => {
     const finalLeaveCategory = leaveCategory === 'Custom' ? customLeaveCategory.trim() : leaveCategory;
-    if (!employeeId || !dateFrom || (leaveType === 'Leave' && !finalLeaveCategory)) { setErr('Please fill all required fields'); return; }
+    if (selectedEmployeeIds.length === 0 || !dateFrom || (leaveType === 'Leave' && !finalLeaveCategory)) {
+      setErr('Please select at least one staff member and fill all required fields.');
+      return;
+    }
+    if (dateTo && dateTo < dateFrom) {
+      setErr('The end date must be on or after the start date.');
+      return;
+    }
     setSaving(true);
     setErr('');
 
@@ -43,18 +57,18 @@ export default function AddLeaveModal({ employees, holidays, onClose, onSaved }:
       const month = String(current.getMonth() + 1).padStart(2, '0');
       const day = String(current.getDate()).padStart(2, '0');
       const dateKey = `${year}-${month}-${day}`;
-      if (current.getDay() === 0 || current.getDay() === 6 || holidayDates.has(dateKey)) {
-        current.setDate(current.getDate() + 1);
-        continue;
+      if (current.getDay() !== 0 && current.getDay() !== 6 && !holidayDates.has(dateKey)) {
+        for (const employeeId of selectedEmployeeIds) {
+          rows.push({
+            employee_id: employeeId,
+            date: dateKey,
+            leave_type: leaveType,
+            leave_category: leaveType === 'Leave' ? finalLeaveCategory : null,
+            duration,
+            half_day: duration === 'Half' ? halfDay : null,
+          });
+        }
       }
-      rows.push({
-        employee_id: employeeId,
-        date: dateKey,
-        leave_type: leaveType,
-        leave_category: leaveType === 'Leave' ? finalLeaveCategory : null,
-        duration,
-        half_day: duration === 'Half' ? halfDay : null,
-      });
       current.setDate(current.getDate() + 1);
     }
 
@@ -74,7 +88,26 @@ export default function AddLeaveModal({ employees, holidays, onClose, onSaved }:
           <button onClick={onClose} className="p-2 hover:bg-slate-100 rounded-lg transition-colors"><X size={18} className="text-slate-500" /></button>
         </div>
         <div className="p-6 space-y-5">
-          <div><label className="block text-sm font-semibold text-slate-600 uppercase tracking-wide mb-1.5">Staff Member *</label><select value={employeeId} onChange={event => setEmployeeId(event.target.value)} className="w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-300"><option value="">Select staff...</option>{active.map(employee => <option key={employee.id} value={employee.id}>{employee.name}</option>)}</select></div>
+          <div>
+            <div className="flex items-center justify-between gap-3 mb-1.5">
+              <label className="block text-sm font-semibold text-slate-600 uppercase tracking-wide">Staff members *</label>
+              <span className="text-xs text-slate-500">{selectedEmployeeIds.length} selected</span>
+            </div>
+            <div className="flex gap-3 mb-2">
+              <button type="button" onClick={() => setSelectedEmployeeIds(active.map(employee => employee.id))} className="text-xs font-medium text-blue-700 hover:text-blue-900">Select all active</button>
+              <button type="button" onClick={() => setSelectedEmployeeIds([])} className="text-xs font-medium text-slate-500 hover:text-slate-700">Clear selection</button>
+            </div>
+            <div className="max-h-44 overflow-y-auto rounded-lg border border-slate-200 divide-y divide-slate-100">
+              {active.length === 0 ? (
+                <p className="px-3 py-4 text-sm text-slate-500">No active staff members available.</p>
+              ) : active.map(employee => (
+                <label key={employee.id} className="flex cursor-pointer items-center gap-3 px-3 py-2.5 text-sm text-slate-700 hover:bg-slate-50">
+                  <input type="checkbox" checked={selectedEmployeeIdSet.has(employee.id)} onChange={() => toggleEmployee(employee.id)} className="h-4 w-4 rounded border-slate-300 text-slate-800 focus:ring-slate-400" />
+                  <span>{employee.name}</span>
+                </label>
+              ))}
+            </div>
+          </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3"><div><label className="block text-sm font-semibold text-slate-600 uppercase tracking-wide mb-1.5">From *</label><input type="date" value={dateFrom} onChange={event => setDateFrom(event.target.value)} className="w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-300" /></div><div><label className="block text-sm font-semibold text-slate-600 uppercase tracking-wide mb-1.5">To</label><input type="date" value={dateTo} onChange={event => setDateTo(event.target.value)} min={dateFrom} className="w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-300" /></div></div>
           <div><label className="block text-sm font-semibold text-slate-600 uppercase tracking-wide mb-1.5">Type *</label><div className="flex gap-2">{(['Leave', 'Training'] as const).map(type => <button key={type} onClick={() => { setLeaveType(type); if (type === 'Training') setLeaveCategory(''); }} className={`flex-1 py-2.5 text-sm font-medium rounded-lg border-2 transition-all ${leaveType === type ? (type === 'Leave' ? 'border-red-400 bg-red-50 text-red-700' : 'border-amber-400 bg-amber-50 text-amber-700') : 'border-slate-200 text-slate-500 hover:border-slate-300'}`}>{type}</button>)}</div></div>
           {leaveType === 'Leave' && <div className="rounded-lg border border-red-100 bg-red-50/40 p-4"><label className="block text-sm font-semibold text-slate-600 uppercase tracking-wide mb-1.5">Leave reason *</label><select value={leaveCategory} onChange={event => setLeaveCategory(event.target.value)} className="w-full border border-slate-200 rounded-lg bg-white px-3 py-2.5 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-300"><option value="">Select leave reason...</option>{STANDARD_LEAVE_CATEGORIES.map(category => <option key={category} value={category}>{category}</option>)}<option value="Custom">+ Add another leave type</option></select>{leaveCategory === 'Custom' && <input value={customLeaveCategory} onChange={event => setCustomLeaveCategory(event.target.value)} placeholder="Enter leave type..." maxLength={80} className="mt-3 w-full border border-slate-200 rounded-lg bg-white px-3 py-2.5 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-300" />}</div>}
@@ -82,7 +115,7 @@ export default function AddLeaveModal({ employees, holidays, onClose, onSaved }:
           {duration === 'Half' && <div><label className="block text-sm font-semibold text-slate-600 uppercase tracking-wide mb-1.5">Half-day period *</label><div className="flex gap-2">{(['Morning', 'Evening'] as const).map(value => <button key={value} onClick={() => setHalfDay(value)} className={`flex-1 py-2.5 text-sm font-medium rounded-lg border-2 transition-all ${halfDay === value ? 'border-blue-500 bg-blue-50 text-blue-700' : 'border-slate-200 text-slate-500 hover:border-slate-300'}`}>{value}</button>)}</div></div>}
           {err && <p className="text-sm text-red-500">{err}</p>}
         </div>
-        <div className="p-6 pt-0 flex gap-3"><button onClick={onClose} className="flex-1 px-4 py-3 text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors">Cancel</button><button onClick={handleSave} disabled={saving} className="flex-1 px-4 py-3 text-sm font-medium text-white bg-slate-800 hover:bg-slate-700 rounded-lg transition-colors disabled:opacity-50">{saving ? 'Saving...' : 'Add record'}</button></div>
+        <div className="p-6 pt-0 flex gap-3"><button onClick={onClose} className="flex-1 px-4 py-3 text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors">Cancel</button><button onClick={handleSave} disabled={saving || active.length === 0} className="flex-1 px-4 py-3 text-sm font-medium text-white bg-slate-800 hover:bg-slate-700 rounded-lg transition-colors disabled:opacity-50">{saving ? 'Saving...' : `Add ${selectedEmployeeIds.length > 1 ? 'records' : 'record'}`}</button></div>
       </div>
     </div>
   );
