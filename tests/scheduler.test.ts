@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { autoAssignDate } from '../src/utils/scheduler.ts';
+import { autoAssignDate, InsufficientStaffError } from '../src/utils/scheduler.ts';
 import type {
   DailyAssignment,
   DailyCallPlan,
@@ -79,8 +79,13 @@ assert.equal(run('2027-01-02', [], [], [plan('2027-01-02', 't1')], [], [workingW
 assert.equal(run('2027-01-03', [], [], [plan('2027-01-03', 't1')], [], [workingWeekendDay('2027-01-03')]).length, 1, 'enabled Sundays must be assignable');
 assert.deepEqual(run('2026-12-31'), [], 'dates before the planner start must be rejected');
 
-const leaveResults = run('2027-01-04', [leave('2027-01-04', 'e1')], [], [plan('2027-01-04', 't1', 3)]);
+const leaveResults = run('2027-01-04', [leave('2027-01-04', 'e1')], [], [plan('2027-01-04', 't1', 2)]);
 assert.deepEqual(leaveResults.map(result => result.employeeId).sort(), ['e2', 'e3'], 'full-day leave and inactive staff must be excluded');
+assert.throws(
+  () => run('2027-01-04', [leave('2027-01-04', 'e1')], [], [plan('2027-01-04', 't1', 3)]),
+  /Insufficient staff/,
+  'full-day leave must reduce capacity and block an over-capacity plan',
+);
 
 const headcountResults = run('2027-01-05', [], [], [plan('2027-01-05', 't1', 2), plan('2027-01-05', 't2', 1)]);
 assert.equal(headcountResults.length, 3, 'headcounts must be fulfilled when enough staff are available');
@@ -90,9 +95,48 @@ assert.deepEqual(
   ['t1', 't1', 't2'],
   'only planned task headcounts may be assigned',
 );
+assert.throws(
+  () => run('2027-01-05', [], [], [plan('2027-01-05', 't1', 3), plan('2027-01-05', 't2', 1)]),
+  /Insufficient staff for 2027-01-05: 4 remaining slot\(s\), 3 available employee\(s\)/,
+  'the scheduler must reject total requested headcount above available staff instead of silently leaving a slot unfilled',
+);
+const thirteenStaff: Employee[] = Array.from({ length: 13 }, (_, index) => ({
+  id: `staff-${index + 1}`,
+  employee_code: `S${index + 1}`,
+  name: `Staff ${index + 1}`,
+  is_active: true,
+  sort_order: index + 1,
+}));
+assert.throws(
+  () => autoAssignDate(
+    '2027-01-05',
+    thirteenStaff,
+    tasks,
+    [],
+    [],
+    [plan('2027-01-05', 't1', 7), plan('2027-01-05', 't2', 7)],
+    [],
+    [],
+    '2027-01-01',
+  ),
+  error => error instanceof InsufficientStaffError && error.required === 14 && error.available === 13,
+  '13 employees must not be automatically assigned a 14-person call plan',
+);
 
-const occupiedResults = run('2027-01-06', [], [assignment('2027-01-06', 'e1', 't2')], [plan('2027-01-06', 't1', 3)]);
+const occupiedResults = run('2027-01-06', [], [assignment('2027-01-06', 'e1', 't2')], [plan('2027-01-06', 't1', 2)]);
 assert.deepEqual(occupiedResults.map(result => result.employeeId).sort(), ['e2', 'e3'], 'existing assignments must reserve employees for that date');
+
+const manualFulfillmentResults = run(
+  '2027-01-06',
+  [],
+  [assignment('2027-01-06', 'e1', 't1', true)],
+  [plan('2027-01-06', 't1', 2), plan('2027-01-06', 't2', 1)],
+);
+assert.deepEqual(
+  manualFulfillmentResults.map(result => result.taskTypeId).sort(),
+  ['t1', 't2'],
+  'a manual assignment must reduce only its matching planned task type headcount',
+);
 
 const balancedResults = run(
   '2027-01-07',

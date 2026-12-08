@@ -35,7 +35,7 @@ export function useScheduleData(rangeStart: Date): ScheduleData {
     setLoading(true);
     setError(null);
     if (!isSupabaseConfigured) {
-      setError('Supabase is not configured. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to the Vercel project, then redeploy.');
+      setError('ဒေတာဘေ့စ်ချိတ်ဆက်မှု မသတ်မှတ်ရသေးပါ။ Vercel တွင် VITE_SUPABASE_URL နှင့် VITE_SUPABASE_ANON_KEY ကို ထည့်ပြီး ပြန်လည်တင်ပါ။');
       setLoading(false);
       return;
     }
@@ -65,8 +65,8 @@ export function useScheduleData(rangeStart: Date): ScheduleData {
       setWorkingWeekendDays(workingWeekendRes.data ?? []);
       setAssignments(assignRes.data ?? []);
       setCallPlans(callPlanRes.data ?? []);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to load data');
+    } catch {
+      setError('ဒေတာဘေ့စ်မှ အချက်အလက်များကို ဖတ်မရပါ။ ချိတ်ဆက်မှုနှင့် ခွင့်ပြုချက်များကို စစ်ဆေးပြီး ပြန်ကြိုးစားပါ။');
     } finally {
       setLoading(false);
     }

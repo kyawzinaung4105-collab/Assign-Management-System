@@ -2,6 +2,7 @@ import { ChangeEvent, useRef, useState } from 'react';
 import { Check, Download, Pencil, Plus, Trash2, Upload, X } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import type { Employee } from '@/types';
+import { exitReasonLabel } from '@/utils/labels';
 
 interface Props { employees: Employee[]; onRefetch: () => void }
 
@@ -77,11 +78,11 @@ export default function EmployeesPanel({ employees, onRefetch }: Props) {
     const maxOrder = Math.max(0, ...employees.map(e => e.sort_order));
     const normalizedCode = code.replace(/\D/g, '') || null;
     if (normalizedCode && employees.some(employee => employee.employee_code === normalizedCode)) {
-      setSaving(false); setErr(`Employee code ${normalizedCode} is already in use.`); return;
+      setSaving(false); setErr(`ဝန်ထမ်းကုဒ် ${normalizedCode} ကို အသုံးပြုပြီးဖြစ်သည်။`); return;
     }
     const { error } = await supabase.from('employees').insert({ employee_code: normalizedCode, name: name.trim(), join_date: joinDate || null, sort_order: maxOrder + 1 });
     setSaving(false);
-    if (error) { setErr(error.code === '23505' ? `Employee code ${normalizedCode} is already in use.` : error.message); return; }
+    if (error) { setErr(error.code === '23505' ? `ဝန်ထမ်းကုဒ် ${normalizedCode} ကို အသုံးပြုပြီးဖြစ်သည်။` : 'ဝန်ထမ်းအချက်အလက်ကို သိမ်းဆည်းမရပါ။ ပြန်ကြိုးစားပါ။'); return; }
     setName(''); setCode(''); setJoinDate(''); onRefetch();
   };
 
@@ -92,23 +93,23 @@ export default function EmployeesPanel({ employees, onRefetch }: Props) {
 
   const saveEdit = async (employee: Employee) => {
     if (!editName.trim()) return;
-    if (editLeaveDate && !editExitReason) { setErr('Choose an exit reason when a leave date is entered.'); return; }
+    if (editLeaveDate && !editExitReason) { setErr('အလုပ်ထွက်ရက် ထည့်ပါက ထွက်ခွာရသည့်အကြောင်းရင်းကို ရွေးပါ။'); return; }
     setSaving(true); setErr('');
     const normalizedCode = editCode.replace(/\D/g, '') || null;
     if (normalizedCode && employees.some(item => item.id !== employee.id && item.employee_code === normalizedCode)) {
-      setSaving(false); setErr(`Employee code ${normalizedCode} is already in use.`); return;
+      setSaving(false); setErr(`ဝန်ထမ်းကုဒ် ${normalizedCode} ကို အသုံးပြုပြီးဖြစ်သည်။`); return;
     }
     const { error } = await supabase.from('employees').update({ employee_code: normalizedCode, name: editName.trim(), join_date: editJoinDate || null, leave_date: editLeaveDate || null, exit_reason: editLeaveDate ? editExitReason || null : null, is_active: !editLeaveDate }).eq('id', employee.id);
     setSaving(false);
-    if (error) { setErr(error.code === '23505' ? `Employee code ${normalizedCode} is already in use.` : error.message); return; }
+    if (error) { setErr(error.code === '23505' ? `ဝန်ထမ်းကုဒ် ${normalizedCode} ကို အသုံးပြုပြီးဖြစ်သည်။` : 'ဝန်ထမ်းအချက်အလက်ကို သိမ်းဆည်းမရပါ။ ပြန်ကြိုးစားပါ။'); return; }
     setEditingId(null); onRefetch();
   };
 
   const updateReason = async (employee: Employee, reason: ExitReason | '') => {
-    if (!employee.leave_date) { setErr('Enter a Leave Date before choosing an exit reason.'); return; }
+    if (!employee.leave_date) { setErr('အလုပ်ထွက်ရသည့်အကြောင်းရင်းကို ရွေးမီ အလုပ်ထွက်ရက်ကို ထည့်ပါ။'); return; }
     setErr('');
     const { error } = await supabase.from('employees').update({ exit_reason: reason || null }).eq('id', employee.id);
-    if (error) setErr(error.message); else onRefetch();
+    if (error) setErr('ဝန်ထမ်းအချက်အလက်ကို ပြင်ဆင်မရပါ။ ပြန်ကြိုးစားပါ။'); else onRefetch();
   };
 
   const updateLifecycleDate = async (employee: Employee, field: 'join_date' | 'leave_date', value: string) => {
@@ -119,7 +120,7 @@ export default function EmployeesPanel({ employees, onRefetch }: Props) {
       ...(field === 'leave_date' && !value ? { exit_reason: null } : {}),
       is_active: !leaveDate,
     }).eq('id', employee.id);
-    if (error) setErr(error.message); else onRefetch();
+    if (error) setErr('ဝန်ထမ်းအချက်အလက်ကို ပြင်ဆင်မရပါ။ ပြန်ကြိုးစားပါ။'); else onRefetch();
   };
 
   const toggleSelected = (id: string) => setSelectedIds(current => current.includes(id) ? current.filter(item => item !== id) : [...current, id]);
@@ -127,7 +128,7 @@ export default function EmployeesPanel({ employees, onRefetch }: Props) {
   const deleteEmployees = async (ids: string[]) => {
     if (ids.length === 0) return;
     const selectedEmployees = employees.filter(employee => ids.includes(employee.id));
-    if (!window.confirm(`Delete ${selectedEmployees.length} selected staff member${selectedEmployees.length === 1 ? '' : 's'}? This is allowed only when they have no assignments, leave records, or assignment history.`)) return;
+    if (!window.confirm(`ရွေးထားသော ဝန်ထမ်း ${selectedEmployees.length} ဦးကို ဖျက်မလား။ တာဝန်၊ ခွင့်မှတ်တမ်းနှင့် တာဝန်မှတ်တမ်း လုံးဝမရှိမှသာ အပြီးဖျက်နိုင်ပါသည်။`)) return;
     setSaving(true); setErr('');
     const blockedNames: string[] = [];
     for (const employee of selectedEmployees) {
@@ -136,13 +137,13 @@ export default function EmployeesPanel({ employees, onRefetch }: Props) {
         supabase.from('leave_entries').select('id', { count: 'exact', head: true }).eq('employee_id', employee.id),
         supabase.from('assignment_history').select('id', { count: 'exact', head: true }).eq('employee_id', employee.id),
       ]);
-      if (assignments.error || leave.error || history.error) { setSaving(false); setErr('Could not verify employee history. Please try again.'); return; }
+      if (assignments.error || leave.error || history.error) { setSaving(false); setErr('ဝန်ထမ်း၏ မှတ်တမ်းများကို စစ်ဆေးမရပါ။ ပြန်ကြိုးစားပါ။'); return; }
       if ((assignments.count ?? 0) > 0 || (leave.count ?? 0) > 0 || (history.count ?? 0) > 0) blockedNames.push(employee.name);
     }
-    if (blockedNames.length > 0) { setSaving(false); setErr(`Cannot permanently delete: ${blockedNames.join(', ')}. Edit their leave date instead so their history remains intact.`); return; }
+    if (blockedNames.length > 0) { setSaving(false); setErr(`အပြီးဖျက်၍မရပါ — ${blockedNames.join(', ')} တွင် မှတ်တမ်းများရှိနေသည်။ မှတ်တမ်းမပျက်စေရန် အလုပ်ထွက်ရက်ကို ပြင်ဆင်ပါ။`); return; }
     const { error } = await supabase.from('employees').delete().in('id', ids);
     setSaving(false);
-    if (error) { setErr(error.message); return; }
+    if (error) { setErr('ဝန်ထမ်းအချက်အလက်ကို သိမ်းဆည်းမရပါ။ ပြန်ကြိုးစားပါ။'); return; }
     setSelectedIds([]); onRefetch();
   };
 
@@ -170,7 +171,7 @@ export default function EmployeesPanel({ employees, onRefetch }: Props) {
     setSaving(true); setErr('');
     try {
       const rows = parseCsv(await file.text());
-      if (rows.length < 2) throw new Error('The CSV file has no staff rows.');
+      if (rows.length < 2) throw new Error('CSV ဖိုင်တွင် ဝန်ထမ်းဒေတာ မပါပါ။');
       const headers = rows[0].map(header => header.trim().toLowerCase());
       const indexOf = (...names: string[]) => names.map(name => headers.indexOf(name)).find(index => index >= 0) ?? -1;
       const nameIndex = indexOf('staff name', 'name');
@@ -178,7 +179,7 @@ export default function EmployeesPanel({ employees, onRefetch }: Props) {
       const joinIndex = indexOf('join date', 'join_date');
       const leaveIndex = indexOf('leave date', 'leave_date');
       const reasonIndex = indexOf('reason', 'exit reason', 'exit_reason');
-      if (nameIndex < 0) throw new Error('CSV must include a Staff Name column.');
+      if (nameIndex < 0) throw new Error('CSV ဖိုင်တွင် Staff Name ကော်လံ ပါရပါမည်။');
       let imported = 0;
       for (const row of rows.slice(1)) {
         const staffName = (row[nameIndex] ?? '').trim();
@@ -191,32 +192,32 @@ export default function EmployeesPanel({ employees, onRefetch }: Props) {
         const existing = employees.find(employee => (staffCode && employee.employee_code === staffCode) || employee.name.trim().toLowerCase() === staffName.toLowerCase());
         const payload = { employee_code: staffCode, name: staffName, join_date: parsedJoin, leave_date: parsedLeave, exit_reason: parsedLeave ? reason || null : null, is_active: !parsedLeave };
         const result = existing ? await supabase.from('employees').update(payload).eq('id', existing.id) : await supabase.from('employees').insert({ ...payload, sort_order: Math.max(0, ...employees.map(item => item.sort_order)) + imported + 1 });
-        if (result.error) throw new Error(`${staffName}: ${result.error.message}`);
+        if (result.error) throw new Error(`${staffName} — ဒေတာတင်သွင်းမရပါ။ အချက်အလက်ကို စစ်ဆေးပြီး ပြန်ကြိုးစားပါ။`);
         imported += 1;
       }
-      setErr(`Imported ${imported} staff record${imported === 1 ? '' : 's'}.`);
+      setErr(`ဝန်ထမ်းမှတ်တမ်း ${imported} ခု ထည့်သွင်းပြီးပါပြီ။`);
       onRefetch();
     } catch (error) {
-      setErr(error instanceof Error ? error.message : 'Could not import the CSV file.');
+      setErr(error instanceof Error ? error.message : 'CSV ဖိုင်ကို ထည့်သွင်းမရပါ။');
     } finally { setSaving(false); }
   };
 
   return (
     <div className="max-w-5xl mx-auto p-3 sm:p-6 space-y-5 sm:space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div><h2 className="text-lg font-bold text-slate-800 mb-1">Staff Members</h2><p className="text-sm text-slate-500">Track each staff member&apos;s joining date, leaving date, current status, and exit reason.</p></div>
-        <div className="flex flex-wrap items-center gap-2"><input ref={importRef} type="file" accept=".csv,text/csv" onChange={handleImport} className="hidden" /><button onClick={handleDownloadTemplate} className="flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"><Download size={14} />Template</button><button onClick={() => importRef.current?.click()} disabled={saving} className="flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"><Upload size={14} />Import</button><button onClick={handleExport} disabled={employees.length === 0} className="flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"><Download size={14} />Export</button></div>
+        <div><h2 className="text-lg font-bold text-slate-800 mb-1">ဝန်ထမ်းများ</h2><p className="text-sm text-slate-500">ဝန်ထမ်းတစ်ဦးချင်းစီ၏ အလုပ်ဝင်ရက်၊ အလုပ်ထွက်ရက်၊ အခြေအနေနှင့် ထွက်ခွာရသည့်အကြောင်းရင်းကို စီမံပါ။</p></div>
+        <div className="flex flex-wrap items-center gap-2"><input ref={importRef} type="file" accept=".csv,text/csv" onChange={handleImport} className="hidden" /><button onClick={handleDownloadTemplate} className="flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"><Download size={14} />ပုံစံဖိုင်</button><button onClick={() => importRef.current?.click()} disabled={saving} className="flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"><Upload size={14} />တင်သွင်းရန်</button><button onClick={handleExport} disabled={employees.length === 0} className="flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"><Download size={14} />ထုတ်ယူရန်</button></div>
       </div>
 
       <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5">
-        <h3 className="text-sm font-semibold text-slate-700 mb-3">Add New Staff Member</h3>
-        <div className="grid grid-cols-1 sm:grid-cols-[140px_1fr_155px_auto] gap-2"><input value={code} onChange={e => setCode(e.target.value.replace(/\D/g, ''))} placeholder="Staff ID e.g. 001" inputMode="numeric" maxLength={20} className="border border-slate-200 rounded-lg px-3 py-2.5 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-300" /><input value={name} onChange={e => setName(e.target.value)} onKeyDown={e => e.key === 'Enter' && handleAdd()} placeholder="Full name..." className="border border-slate-200 rounded-lg px-3 py-2.5 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-300" /><input type="date" value={joinDate} onChange={e => setJoinDate(e.target.value)} aria-label="Join date" className="border border-slate-200 rounded-lg px-3 py-2.5 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-300" /><button onClick={handleAdd} disabled={saving || !name.trim()} className="flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium text-white bg-slate-800 hover:bg-slate-700 rounded-lg transition-colors disabled:opacity-50"><Plus size={15} />{saving ? 'Adding...' : 'Add'}</button></div>
-        {err && <p className={`mt-2 text-sm ${err.startsWith('Imported') ? 'text-green-600' : 'text-red-500'}`}>{err}</p>}
+        <h3 className="text-sm font-semibold text-slate-700 mb-3">ဝန်ထမ်းအသစ် ထည့်ရန်</h3><p className="mb-3 text-xs leading-5 text-slate-500">CSV ပုံစံဖိုင်၏ ကော်လံခေါင်းစဉ်များကို စနစ်နှင့် ကိုက်ညီစေရန် အင်္ဂလိပ်လိုထားပါသည်။</p>
+        <div className="grid grid-cols-1 sm:grid-cols-[140px_1fr_155px_auto] gap-2"><input value={code} onChange={e => setCode(e.target.value.replace(/\D/g, ''))} placeholder="ဝန်ထမ်းကုဒ် ဥပမာ 001" inputMode="numeric" maxLength={20} className="border border-slate-200 rounded-lg px-3 py-2.5 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-300" /><input value={name} onChange={e => setName(e.target.value)} onKeyDown={e => e.key === 'Enter' && handleAdd()} placeholder="အမည်အပြည့်အစုံ…" className="border border-slate-200 rounded-lg px-3 py-2.5 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-300" /><input type="date" value={joinDate} onChange={e => setJoinDate(e.target.value)} aria-label="အလုပ်ဝင်ရက်" className="border border-slate-200 rounded-lg px-3 py-2.5 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-300" /><button onClick={handleAdd} disabled={saving || !name.trim()} className="flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium text-white bg-slate-800 hover:bg-slate-700 rounded-lg transition-colors disabled:opacity-50"><Plus size={15} />{saving ? 'ထည့်သွင်းနေသည်…' : 'ထည့်ရန်'}</button></div>
+        {err && <p className={`mt-2 text-sm ${err.startsWith('ဝန်ထမ်းမှတ်တမ်း') ? 'text-green-600' : 'text-red-500'}`}>{err}</p>}
       </div>
 
       <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-        <div className="px-5 py-3 border-b border-slate-100 flex items-center justify-between gap-3"><div className="flex items-center gap-3"><h3 className="text-sm font-semibold text-slate-700">Staff roster</h3><span className="text-sm text-slate-400">{employees.filter(employee => employee.is_active).length} active / {employees.length} total</span></div>{selectedIds.length > 0 && <button onClick={() => deleteEmployees(selectedIds)} disabled={saving} className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-red-600 hover:bg-red-50 rounded-lg disabled:opacity-50"><Trash2 size={13} />Delete selected ({selectedIds.length})</button>}</div>
-        {employees.length === 0 ? <p className="text-sm text-slate-400 text-center py-8">No staff members yet.</p> : <div className="overflow-x-auto"><table className="w-full min-w-[900px] border-collapse"><thead><tr className="border-b border-slate-100 bg-slate-50/70 text-left"><th className="px-5 py-3 text-xs font-bold uppercase tracking-wider text-slate-500">Staff Name</th><th className="px-3 py-3 text-xs font-bold uppercase tracking-wider text-slate-500">Staff ID</th><th className="px-3 py-3 text-xs font-bold uppercase tracking-wider text-slate-500">Join Date</th><th className="px-3 py-3 text-xs font-bold uppercase tracking-wider text-slate-500">Leave Date</th><th className="px-3 py-3 text-xs font-bold uppercase tracking-wider text-slate-500">Status</th><th className="px-3 py-3 text-xs font-bold uppercase tracking-wider text-slate-500">Reason</th><th className="px-3 py-3 text-xs font-bold uppercase tracking-wider text-slate-500">Actions</th></tr></thead><tbody className="divide-y divide-slate-50">{employees.map(employee => editingId === employee.id ? <tr key={employee.id} className="bg-slate-50/70"><td className="px-5 py-3"><input value={editName} onChange={e => setEditName(e.target.value)} className="w-full border border-slate-200 rounded-lg px-2.5 py-2 text-sm" /></td><td className="px-3 py-3"><input value={editCode} onChange={e => setEditCode(e.target.value.replace(/\D/g, ''))} className="w-28 border border-slate-200 rounded-lg px-2.5 py-2 text-sm" /></td><td className="px-3 py-3"><input type="date" value={editJoinDate} onChange={e => setEditJoinDate(e.target.value)} className="border border-slate-200 rounded-lg px-2 py-2 text-sm" /></td><td className="px-3 py-3"><input type="date" value={editLeaveDate} onChange={e => setEditLeaveDate(e.target.value)} className="border border-slate-200 rounded-lg px-2 py-2 text-sm" /></td><td className="px-3 py-3 text-sm font-semibold text-slate-500">{editLeaveDate ? 'Inactive' : 'Active'}</td><td className="px-3 py-3"><select value={editExitReason} onChange={e => setEditExitReason(e.target.value as ExitReason | '')} disabled={!editLeaveDate} className="border border-slate-200 rounded-lg px-2 py-2 text-sm disabled:bg-slate-100"><option value="">Choose reason</option>{EXIT_REASONS.map(reason => <option key={reason} value={reason}>{reason}</option>)}</select></td><td className="px-3 py-3"><div className="flex gap-1"><button onClick={() => saveEdit(employee)} disabled={saving || !editName.trim()} className="p-2 rounded-lg text-green-600 hover:bg-green-100 disabled:opacity-50" title="Save"><Check size={16} /></button><button onClick={() => setEditingId(null)} className="p-2 rounded-lg text-slate-500 hover:bg-slate-200" title="Cancel"><X size={16} /></button></div></td></tr> : <tr key={employee.id} className="hover:bg-slate-50/60"><td className="px-5 py-3"><div className="flex items-center gap-2"><input type="checkbox" checked={selectedIds.includes(employee.id)} onChange={() => toggleSelected(employee.id)} aria-label={`Select ${employee.name}`} className="h-4 w-4 rounded border-slate-300" /><span className={`text-sm font-medium ${employee.is_active ? 'text-slate-800' : 'text-slate-400 line-through'}`}>{employee.name}</span></div></td><td className="px-3 py-3 text-sm font-semibold text-slate-600">{employee.employee_code || '—'}</td><td className="px-3 py-3"><input type="date" value={employee.join_date ?? ''} onChange={e => updateLifecycleDate(employee, 'join_date', e.target.value)} disabled={saving} className="w-[142px] border border-slate-200 rounded-lg bg-white px-2 py-1.5 text-sm text-slate-700 disabled:bg-slate-50" aria-label={`Join date for ${employee.name}`} /></td><td className="px-3 py-3"><input type="date" value={employee.leave_date ?? ''} onChange={e => updateLifecycleDate(employee, 'leave_date', e.target.value)} disabled={saving} className="w-[142px] border border-slate-200 rounded-lg bg-white px-2 py-1.5 text-sm text-slate-700 disabled:bg-slate-50" aria-label={`Leave date for ${employee.name}`} /></td><td className="px-3 py-3"><span className={`rounded-full px-2.5 py-1 text-xs font-bold ${employee.is_active ? 'bg-green-50 text-green-700' : 'bg-slate-100 text-slate-500'}`}>{employee.is_active ? 'Active' : 'Inactive'}</span></td><td className="px-3 py-3"><select value={employee.exit_reason ?? ''} onChange={e => updateReason(employee, e.target.value as ExitReason | '')} disabled={!employee.leave_date || saving} className="border border-slate-200 rounded-lg bg-white px-2 py-1.5 text-sm text-slate-700 disabled:bg-slate-50 disabled:text-slate-400"><option value="">—</option>{EXIT_REASONS.map(reason => <option key={reason} value={reason}>{reason}</option>)}</select></td><td className="px-3 py-3"><div className="flex items-center gap-1"><button onClick={() => startEdit(employee)} className="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg" title="Edit staff row"><Pencil size={14} /></button><button onClick={() => deleteEmployees([employee.id])} disabled={saving} className="p-2 text-red-600 hover:bg-red-50 rounded-lg disabled:opacity-50" title="Delete employee"><Trash2 size={14} /></button></div></td></tr>)}</tbody></table></div>}
+        <div className="px-5 py-3 border-b border-slate-100 flex items-center justify-between gap-3"><div className="flex items-center gap-3"><h3 className="text-sm font-semibold text-slate-700">ဝန်ထမ်းစာရင်း</h3><span className="text-sm text-slate-400">{employees.filter(employee => employee.is_active).length} ဦး အလုပ်လုပ်နေ / {employees.length} ဦး စုစုပေါင်း</span></div>{selectedIds.length > 0 && <button onClick={() => deleteEmployees(selectedIds)} disabled={saving} className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-red-600 hover:bg-red-50 rounded-lg disabled:opacity-50"><Trash2 size={13} />ရွေးထားသည်ကို ဖျက်ရန် ({selectedIds.length})</button>}</div>
+        {employees.length === 0 ? <p className="text-sm text-slate-400 text-center py-8">ဝန်ထမ်းမရှိသေးပါ။</p> : <div className="overflow-x-auto"><table className="w-full min-w-[900px] border-collapse"><thead><tr className="border-b border-slate-100 bg-slate-50/70 text-left"><th className="px-5 py-3 text-xs font-bold uppercase tracking-wider text-slate-500">ဝန်ထမ်းအမည်</th><th className="px-3 py-3 text-xs font-bold uppercase tracking-wider text-slate-500">ဝန်ထမ်းကုဒ်</th><th className="px-3 py-3 text-xs font-bold uppercase tracking-wider text-slate-500">အလုပ်ဝင်ရက်</th><th className="px-3 py-3 text-xs font-bold uppercase tracking-wider text-slate-500">အလုပ်ထွက်ရက်</th><th className="px-3 py-3 text-xs font-bold uppercase tracking-wider text-slate-500">အခြေအနေ</th><th className="px-3 py-3 text-xs font-bold uppercase tracking-wider text-slate-500">အကြောင်းရင်း</th><th className="px-3 py-3 text-xs font-bold uppercase tracking-wider text-slate-500">လုပ်ဆောင်ချက်</th></tr></thead><tbody className="divide-y divide-slate-50">{employees.map(employee => editingId === employee.id ? <tr key={employee.id} className="bg-slate-50/70"><td className="px-5 py-3"><input value={editName} onChange={e => setEditName(e.target.value)} className="w-full border border-slate-200 rounded-lg px-2.5 py-2 text-sm" /></td><td className="px-3 py-3"><input value={editCode} onChange={e => setEditCode(e.target.value.replace(/\D/g, ''))} className="w-28 border border-slate-200 rounded-lg px-2.5 py-2 text-sm" /></td><td className="px-3 py-3"><input type="date" value={editJoinDate} onChange={e => setEditJoinDate(e.target.value)} className="border border-slate-200 rounded-lg px-2 py-2 text-sm" /></td><td className="px-3 py-3"><input type="date" value={editLeaveDate} onChange={e => setEditLeaveDate(e.target.value)} className="border border-slate-200 rounded-lg px-2 py-2 text-sm" /></td><td className="px-3 py-3 text-sm font-semibold text-slate-500">{editLeaveDate ? 'အလုပ်မလုပ်တော့' : 'အလုပ်လုပ်နေ'}</td><td className="px-3 py-3"><select value={editExitReason} onChange={e => setEditExitReason(e.target.value as ExitReason | '')} disabled={!editLeaveDate} className="border border-slate-200 rounded-lg px-2 py-2 text-sm disabled:bg-slate-100"><option value="">အကြောင်းရင်း ရွေးပါ</option>{EXIT_REASONS.map(reason => <option key={reason} value={reason}>{exitReasonLabel(reason)}</option>)}</select></td><td className="px-3 py-3"><div className="flex gap-1"><button onClick={() => saveEdit(employee)} disabled={saving || !editName.trim()} className="p-2 rounded-lg text-green-600 hover:bg-green-100 disabled:opacity-50" title="သိမ်းရန်"><Check size={16} /></button><button onClick={() => setEditingId(null)} className="p-2 rounded-lg text-slate-500 hover:bg-slate-200" title="မလုပ်တော့ပါ"><X size={16} /></button></div></td></tr> : <tr key={employee.id} className="hover:bg-slate-50/60"><td className="px-5 py-3"><div className="flex items-center gap-2"><input type="checkbox" checked={selectedIds.includes(employee.id)} onChange={() => toggleSelected(employee.id)} aria-label={`${employee.name} ကို ရွေးရန်`} className="h-4 w-4 rounded border-slate-300" /><span className={`text-sm font-medium ${employee.is_active ? 'text-slate-800' : 'text-slate-400 line-through'}`}>{employee.name}</span></div></td><td className="px-3 py-3 text-sm font-semibold text-slate-600">{employee.employee_code || '—'}</td><td className="px-3 py-3"><input type="date" value={employee.join_date ?? ''} onChange={e => updateLifecycleDate(employee, 'join_date', e.target.value)} disabled={saving} className="w-[142px] border border-slate-200 rounded-lg bg-white px-2 py-1.5 text-sm text-slate-700 disabled:bg-slate-50" aria-label={`${employee.name} ၏ အလုပ်ဝင်ရက်`} /></td><td className="px-3 py-3"><input type="date" value={employee.leave_date ?? ''} onChange={e => updateLifecycleDate(employee, 'leave_date', e.target.value)} disabled={saving} className="w-[142px] border border-slate-200 rounded-lg bg-white px-2 py-1.5 text-sm text-slate-700 disabled:bg-slate-50" aria-label={`${employee.name} ၏ အလုပ်ထွက်ရက်`} /></td><td className="px-3 py-3"><span className={`rounded-full px-2.5 py-1 text-xs font-bold ${employee.is_active ? 'bg-green-50 text-green-700' : 'bg-slate-100 text-slate-500'}`}>{employee.is_active ? 'အလုပ်လုပ်နေ' : 'အလုပ်မလုပ်တော့'}</span></td><td className="px-3 py-3"><select value={employee.exit_reason ?? ''} onChange={e => updateReason(employee, e.target.value as ExitReason | '')} disabled={!employee.leave_date || saving} className="border border-slate-200 rounded-lg bg-white px-2 py-1.5 text-sm text-slate-700 disabled:bg-slate-50 disabled:text-slate-400"><option value="">—</option>{EXIT_REASONS.map(reason => <option key={reason} value={reason}>{exitReasonLabel(reason)}</option>)}</select></td><td className="px-3 py-3"><div className="flex items-center gap-1"><button onClick={() => startEdit(employee)} className="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg" title="ဝန်ထမ်းအချက်အလက် ပြင်ရန်"><Pencil size={14} /></button><button onClick={() => deleteEmployees([employee.id])} disabled={saving} className="p-2 text-red-600 hover:bg-red-50 rounded-lg disabled:opacity-50" title="ဝန်ထမ်းဖျက်ရန်"><Trash2 size={14} /></button></div></td></tr>)}</tbody></table></div>}
       </div>
     </div>
   );

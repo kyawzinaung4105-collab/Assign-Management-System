@@ -6,6 +6,13 @@ export interface AssignResult {
   taskTypeId: string;
 }
 
+export class InsufficientStaffError extends Error {
+  constructor(public date: string, public required: number, public available: number) {
+    super(`Insufficient staff for ${date}: ${required} remaining slot(s), ${available} available employee(s).`);
+    this.name = 'InsufficientStaffError';
+  }
+}
+
 interface Candidate {
   employeeId: string;
   taskTypeId: string;
@@ -26,10 +33,10 @@ function dateDistance(from: string, to: string): number {
 }
 
 function compareCandidates(a: Candidate, b: Candidate): number {
-  // The order is the published policy: first close the monthly gap for the
-  // requested task, then spread total work, then avoid weekly/all-time repeats.
-  // This keeps manual task changes in the same fairness calculation as auto
-  // assignments while still giving the roster a deterministic tie-break.
+  // ဦးစားပေးအစီအစဉ်မှာ သတ်မှတ်အလုပ်အတွက် လစဉ်တာဝန်နည်းသူ၊ စုစုပေါင်းတာဝန်နည်းသူ၊
+  // ထိုအလုပ်ကို အရင်ကနည်းသူ၊ အပတ်စဉ်တာဝန်နည်းသူ၊ နောက်ဆုံးတာဝန်ယူခဲ့သည်မှာ ကြာသူ ဖြစ်သည်။
+  // ကိုယ်တိုင်ပြောင်းထားသောတာဝန်ကိုလည်း မျှတမှုတွက်ရာတွင် ထည့်တွက်ပြီး အညီအမျှဖြစ်လျှင်
+  // ဝန်ထမ်းစာရင်းအစဉ်ဖြင့် တိတိကျကျ ဆုံးဖြတ်သည်။
   return a.monthlyTaskLoad - b.monthlyTaskLoad
     || a.totalLoad - b.totalLoad
     || a.sameTaskLoad - b.sameTaskLoad
@@ -75,6 +82,20 @@ export function autoAssignDate(
   const available = employees
     .filter(employee => employee.is_active && !fullDayLeaveIds.has(employee.id) && !alreadyAssignedIds.has(employee.id))
     .sort((a, b) => a.sort_order - b.sort_order || a.id.localeCompare(b.id));
+
+  const eligibleEmployeeIds = new Set(employees
+    .filter(employee => employee.is_active && !fullDayLeaveIds.has(employee.id))
+    .map(employee => employee.id));
+  const manualAssignmentsByTask = new Map<string, number>();
+  for (const assignment of existingAssignments) {
+    if (assignment.date !== date || !assignment.is_manual || !eligibleEmployeeIds.has(assignment.employee_id)) continue;
+    manualAssignmentsByTask.set(assignment.task_type_id, (manualAssignmentsByTask.get(assignment.task_type_id) ?? 0) + 1);
+  }
+  const requestedSlots = activeTasks.reduce((total, task) => {
+    const planned = Math.max(0, plannedForDate.find(plan => plan.task_type_id === task.id)?.headcount ?? 1);
+    return total + Math.max(0, planned - (manualAssignmentsByTask.get(task.id) ?? 0));
+  }, 0);
+  if (requestedSlots > available.length) throw new InsufficientStaffError(date, requestedSlots, available.length);
   if (available.length === 0) return [];
 
   const countByEmployee = new Map<string, { total: number; byTask: Map<string, number>; byMonthTask: Map<string, number>; byWeekTask: Map<string, number>; lastDate: string | null }>();
@@ -109,7 +130,7 @@ export function autoAssignDate(
   const remainingSlots = new Map(
     activeTasks.map(task => [
       task.id,
-      Math.max(0, plannedForDate.find(plan => plan.task_type_id === task.id)?.headcount ?? 1),
+      Math.max(0, (plannedForDate.find(plan => plan.task_type_id === task.id)?.headcount ?? 1) - (manualAssignmentsByTask.get(task.id) ?? 0)),
     ]),
   );
   const assignedToday = new Set<string>();
@@ -141,8 +162,8 @@ export function autoAssignDate(
     remainingSlots.set(selected.taskTypeId, (remainingSlots.get(selected.taskTypeId) ?? 0) - 1);
     results.push({ employeeId: selected.employeeId, taskTypeId: selected.taskTypeId });
 
-    // Include assignments made earlier in this same date in the state. This
-    // keeps the allocator correct when the requested headcount is > 1.
+    // တစ်ရက်အတွင်း အရင်ခွဲပြီးသားတာဝန်ကိုလည်း တွက်ချက်မှုထဲ ထည့်ပါ။
+    // ထိုသို့မှသာ လူဦးရေ ၁ ဦးထက်ပိုတောင်းထားသည့်အခါ လူတစ်ဦးတည်းကို ထပ်မခွဲမိပါ။
     const selectedCounts = countByEmployee.get(selected.employeeId)!;
     selectedCounts.total += 1;
     selectedCounts.byTask.set(selected.taskTypeId, (selectedCounts.byTask.get(selected.taskTypeId) ?? 0) + 1);

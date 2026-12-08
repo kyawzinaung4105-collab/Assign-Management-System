@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { X, Save } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import type { Employee, TaskType, DailyAssignment } from '@/types';
+import { formatDateMy } from '@/utils/locale';
 
 interface Props {
   date: string;
@@ -29,7 +30,7 @@ export default function AssignOverrideModal({ date, employee, taskTypes, existin
       { onConflict: 'date,employee_id' }
     );
     setSaving(false);
-    if (error) { setErr(error.message); return; }
+    if (error) { setErr('တာဝန်ပြောင်းလဲမှုကို သိမ်းဆည်းမရပါ။ ပြန်ကြိုးစားပါ။'); return; }
     const { error: historyError } = await supabase.from('assignment_history').insert({
       date,
       employee_id: employee.id,
@@ -38,7 +39,7 @@ export default function AssignOverrideModal({ date, employee, taskTypes, existin
       source: 'manual',
       reason: reason.trim() || null,
     });
-    if (historyError) { setErr(historyError.message); setSaving(false); return; }
+    if (historyError) { setErr('တာဝန်ပြောင်းလဲမှု မှတ်တမ်းတင်မရပါ။ ပြန်ကြိုးစားပါ။'); setSaving(false); return; }
     onSaved();
     onClose();
   };
@@ -48,9 +49,9 @@ export default function AssignOverrideModal({ date, employee, taskTypes, existin
       <div className="bg-white rounded-xl shadow-2xl w-full max-w-sm max-h-[calc(100vh-2rem)] overflow-y-auto">
         <div className="flex items-center justify-between p-5 border-b border-slate-100">
           <div>
-            <p className="text-sm text-slate-500 font-medium uppercase tracking-wide">Manual Override</p>
+            <p className="text-sm text-slate-500 font-medium uppercase tracking-wide">ကိုယ်တိုင် တာဝန်ပြောင်းလဲခြင်း</p>
             <h3 className="text-base font-semibold text-slate-800 mt-0.5">{employee.name}</h3>
-            <p className="text-sm text-slate-500">{new Date(date + 'T00:00:00').toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}</p>
+            <p className="text-sm text-slate-500">{formatDateMy(date)}</p>
           </div>
           <button onClick={onClose} className="p-2 hover:bg-slate-100 rounded-lg transition-colors">
             <X size={18} className="text-slate-500" />
@@ -64,10 +65,10 @@ export default function AssignOverrideModal({ date, employee, taskTypes, existin
                 onChange={() => setTaskTypeId(t.id)} className="hidden" />
               <span className="w-3 h-3 rounded-full flex-shrink-0" style={{ background: t.color }} />
               <span className="font-medium text-slate-700">{t.name}</span>
-              {taskTypeId === t.id && <span className="ml-auto text-sm font-semibold" style={{ color: t.color }}>Selected</span>}
+              {taskTypeId === t.id && <span className="ml-auto text-sm font-semibold" style={{ color: t.color }}>ရွေးထားသည်</span>}
             </label>
           ))}
-          <input value={reason} onChange={event => setReason(event.target.value)} placeholder="Reason (optional)" className="w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-300" />
+          <input value={reason} onChange={event => setReason(event.target.value)} placeholder="ပြောင်းလဲရသည့်အကြောင်းရင်း (မဖြည့်လည်းရသည်)" className="w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-300" />
           {err && <p className="text-sm text-red-500">{err}</p>}
         </div>
         <div className="p-5 pt-0 flex gap-2">
@@ -77,7 +78,7 @@ export default function AssignOverrideModal({ date, employee, taskTypes, existin
           <button onClick={handleSave} disabled={saving || !taskTypeId}
             className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium text-white bg-slate-800 hover:bg-slate-700 rounded-lg transition-colors disabled:opacity-50">
             <Save size={14} />
-            {saving ? 'Saving...' : 'Save'}
+            {saving ? 'သိမ်းဆည်းနေသည်…' : 'Save'}
           </button>
         </div>
       </div>
