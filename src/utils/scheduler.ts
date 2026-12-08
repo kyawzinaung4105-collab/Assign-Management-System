@@ -33,10 +33,10 @@ function dateDistance(from: string, to: string): number {
 }
 
 function compareCandidates(a: Candidate, b: Candidate): number {
-  // ဦးစားပေးအစီအစဉ်မှာ သတ်မှတ်အလုပ်အတွက် လစဉ်တာဝန်နည်းသူ၊ စုစုပေါင်းတာဝန်နည်းသူ၊
-  // ထိုအလုပ်ကို အရင်ကနည်းသူ၊ အပတ်စဉ်တာဝန်နည်းသူ၊ နောက်ဆုံးတာဝန်ယူခဲ့သည်မှာ ကြာသူ ဖြစ်သည်။
-  // ကိုယ်တိုင်ပြောင်းထားသောတာဝန်ကိုလည်း မျှတမှုတွက်ရာတွင် ထည့်တွက်ပြီး အညီအမျှဖြစ်လျှင်
-  // ဝန်ထမ်းစာရင်းအစဉ်ဖြင့် တိတိကျကျ ဆုံးဖြတ်သည်။
+  // The order is the published policy: first close the monthly gap for the
+  // requested task, then spread total work, then avoid weekly/all-time repeats.
+  // This keeps manual task changes in the same fairness calculation as auto
+  // assignments while still giving the roster a deterministic tie-break.
   return a.monthlyTaskLoad - b.monthlyTaskLoad
     || a.totalLoad - b.totalLoad
     || a.sameTaskLoad - b.sameTaskLoad
@@ -162,8 +162,8 @@ export function autoAssignDate(
     remainingSlots.set(selected.taskTypeId, (remainingSlots.get(selected.taskTypeId) ?? 0) - 1);
     results.push({ employeeId: selected.employeeId, taskTypeId: selected.taskTypeId });
 
-    // တစ်ရက်အတွင်း အရင်ခွဲပြီးသားတာဝန်ကိုလည်း တွက်ချက်မှုထဲ ထည့်ပါ။
-    // ထိုသို့မှသာ လူဦးရေ ၁ ဦးထက်ပိုတောင်းထားသည့်အခါ လူတစ်ဦးတည်းကို ထပ်မခွဲမိပါ။
+    // Include assignments made earlier in this same date in the state. This
+    // keeps the allocator correct when the requested headcount is > 1.
     const selectedCounts = countByEmployee.get(selected.employeeId)!;
     selectedCounts.total += 1;
     selectedCounts.byTask.set(selected.taskTypeId, (selectedCounts.byTask.get(selected.taskTypeId) ?? 0) + 1);

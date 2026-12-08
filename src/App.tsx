@@ -3,7 +3,6 @@ import { Users, Tag, CalendarX, Calendar, LayoutGrid, PanelLeft, FileBarChart2, 
 import { isSupabaseConfigured } from '@/lib/supabase';
 import { useScheduleData } from '@/hooks/useScheduleData';
 import ScheduleGrid from '@/components/ScheduleGrid';
-import LogicGuide from '@/components/LogicGuide';
 import EmployeesPanel from '@/components/EmployeesPanel';
 import TaskTypesPanel from '@/components/TaskTypesPanel';
 import HolidaysPanel from '@/components/HolidaysPanel';
@@ -12,16 +11,15 @@ import ReportPanel from '@/components/ReportPanel';
 import TaskFrequencyPanel from '@/components/TaskFrequencyPanel';
 import type { TabKey } from '@/types';
 import { PLANNER_START_DATE } from '@/config/planner';
-import { formatMonthYearMy } from '@/utils/locale';
 
 const NAV_ITEMS: { key: TabKey; label: string; caption: string; icon: LucideIcon }[] = [
-  { key: 'schedule', label: 'တာဝန်ခွဲဝေမှုအစီအစဉ်', caption: 'အစီအစဉ်ရေးဆွဲရန်', icon: LayoutGrid },
-  { key: 'employees', label: 'ဝန်ထမ်းစာရင်း', caption: 'ဝန်ထမ်းနှင့် တာဝန်ခွဲဝေမှု', icon: Users },
-  { key: 'tasks', label: 'အလုပ်အမျိုးအစားနှင့် ခေါ်ဆိုမှု', caption: 'လုပ်ငန်းအမျိုးအစားများ', icon: Tag },
-  { key: 'leave', label: 'ခွင့်နှင့် သင်တန်း', caption: 'အားလပ်မှုအခြေအနေ', icon: Calendar },
-  { key: 'holidays', label: 'ရုံးပိတ်ရက်များ', caption: 'ပြက္ခဒိန် ခြွင်းချက်များ', icon: CalendarX },
-  { key: 'reports', label: 'အစီရင်ခံစာများ', caption: 'သိမ်းဆည်းထားသော တာဝန်များ', icon: FileBarChart2 },
-  { key: 'frequency', label: 'တာဝန်အကြိမ်ရေ', caption: 'အပတ်စဉ်နှင့် လစဉ်စာရင်း', icon: FileBarChart2 },
+  { key: 'schedule', label: 'Assignment plan', caption: 'Planning desk', icon: LayoutGrid },
+  { key: 'employees', label: 'Staff roster', caption: 'People & coverage', icon: Users },
+  { key: 'tasks', label: 'Rules & calls', caption: 'Work types', icon: Tag },
+  { key: 'leave', label: 'Leave & training', caption: 'Availability', icon: Calendar },
+  { key: 'holidays', label: 'Holidays', caption: 'Calendar exceptions', icon: CalendarX },
+  { key: 'reports', label: 'Reports', caption: 'Saved assignments', icon: FileBarChart2 },
+  { key: 'frequency', label: 'Task frequency', caption: 'Weekly & monthly matrix', icon: FileBarChart2 },
 ];
 
 export default function App() {
@@ -37,17 +35,17 @@ export default function App() {
     return (
       <main className="min-h-screen bg-[#f4f2ed] px-4 py-12 text-[#20252b]">
         <section className="mx-auto max-w-2xl rounded-2xl border border-[#e5ded4] bg-[#fffdfa] p-6 shadow-sm sm:p-9">
-          <p className="text-sm font-bold uppercase tracking-[0.2em] text-[#e56f61]">စနစ်တပ်ဆင်ရန် လိုအပ်သည်</p>
-          <h1 className="mt-2 text-2xl font-semibold tracking-tight">ဒေတာဘေ့စ်နှင့် ချိတ်ဆက်ရန်</h1>
+          <p className="text-sm font-bold uppercase tracking-[0.2em] text-[#e56f61]">Setup required</p>
+          <h1 className="mt-2 text-2xl font-semibold tracking-tight">Connect the Supabase database</h1>
           <p className="mt-3 text-sm leading-6 text-[#62696e]">
-            ဝဘ်ဆိုက်ကို တင်ထားပြီးဖြစ်သော်လည်း ဒေတာဘေ့စ်ချိတ်ဆက်မှု မသတ်မှတ်ရသေးပါ။ Vercel ပရောဂျက်၏ Environment Variables ထဲတွင် အောက်ပါတန်ဖိုးနှစ်ခုကို ထည့်ပြီး ပြန်လည်တင်ပါ။
+            The site is deployed, but its database connection is not configured. Add these two values in the Vercel project’s Environment Variables for Production (and Preview if needed), then redeploy:
           </p>
           <ul className="mt-4 space-y-2 font-mono text-sm text-[#343b40]">
             <li>VITE_SUPABASE_URL</li>
             <li>VITE_SUPABASE_ANON_KEY</li>
           </ul>
           <p className="mt-5 text-sm leading-5 text-[#596770]">
-            <code>supabase/migrations</code> ထဲရှိ SQL ပြောင်းလဲမှုဖိုင်များကို သက်ဆိုင်ရာ Supabase ပရောဂျက်တွင် အသုံးပြုပါ။ အသေးစိတ်ကို repository README တွင် ဖတ်ရှုနိုင်သည်။
+            Also apply the SQL migrations in <code>supabase/migrations</code> to the matching Supabase project. Setup details are in the repository README.
           </p>
         </section>
       </main>
@@ -65,7 +63,7 @@ export default function App() {
             </div>
           </div>
           <div className="min-w-0">
-            <h1 className="font-bold text-sm sm:text-base tracking-tight truncate">ဝန်ထမ်းတာဝန်ခွဲဝေမှု စီမံခန့်ခွဲရေး</h1>
+            <h1 className="font-bold text-sm sm:text-base tracking-tight truncate">Staff Assignment Planner</h1>
           </div>
         </div>
       </header>
@@ -74,9 +72,9 @@ export default function App() {
         <aside className="hidden lg:flex w-[218px] bg-[#1a2533] text-white flex-col flex-shrink-0">
           <div className="p-5 pb-4 border-b border-white/10">
             <div className="flex items-center gap-2 text-sm uppercase tracking-[0.18em] text-[#93a0b4] font-semibold">
-              <PanelLeft size={12} /> လုပ်ငန်းစီမံခန့်ခွဲမှု
+              <PanelLeft size={12} /> Operations
             </div>
-            <p className="mt-2 text-sm text-white/60">နေ့စဉ်တာဝန်များကို စီမံရန်</p>
+            <p className="mt-2 text-sm text-white/60">Daily workload control</p>
           </div>
           <nav className="p-3 space-y-1">
             {NAV_ITEMS.map(item => {
@@ -100,15 +98,14 @@ export default function App() {
           <div className="px-3 py-4 sm:px-6 sm:py-5 lg:px-8 lg:py-7 max-w-[1500px] mx-auto">
             <div className="flex flex-wrap items-end justify-between gap-3 mb-5">
               <div>
-                <p className="text-sm uppercase tracking-[0.2em] text-[#9b8879] font-bold">လုပ်ငန်းစီမံခန့်ခွဲမှု / {formatMonthYearMy(rangeStart)}</p>
+                <p className="text-sm uppercase tracking-[0.2em] text-[#9b8879] font-bold">Operations / {rangeStart.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</p>
                 <h2 className="mt-1 text-2xl sm:text-[30px] leading-tight tracking-[-0.03em] font-semibold text-[#20252b]">{activeNav.label}</h2>
               </div>
-              {tab !== 'schedule' && <p className="hidden sm:block text-sm text-[#8c8984]">နေ့စဉ်အစီအစဉ်နှင့် သက်ဆိုင်သည့် အချက်အလက်များကို စီမံပါ</p>}
+              {tab !== 'schedule' && <p className="hidden sm:block text-sm text-[#8c8984]">Manage the details behind your daily plan</p>}
             </div>
 
-            {error && <div className="mb-4 p-3 bg-[#fff0ed] border border-[#f6c7bd] rounded-lg text-sm text-[#a7463b]">နောက်ဆုံးအစီအစဉ်ဒေတာကို ဖတ်မရပါ။ အင်တာနက်နှင့် ဒေတာဘေ့စ်ချိတ်ဆက်မှုကို စစ်ဆေးပြီး ပြန်ကြိုးစားပါ။</div>}
+            {error && <div className="mb-4 p-3 bg-[#fff0ed] border border-[#f6c7bd] rounded-lg text-sm text-[#a7463b]">We could not load the latest planning data. {error}</div>}
 
-            {tab === 'schedule' && <LogicGuide />}
             {tab === 'schedule' && <ScheduleGrid employees={employees} taskTypes={taskTypes} leaveEntries={leaveEntries} holidays={holidays} workingWeekendDays={workingWeekendDays} assignments={assignments} callPlans={callPlans} loading={loading} onRefetch={refetch} />}
             {tab === 'leave' && <div className="overflow-y-auto"><LeavePanel employees={employees} leaveEntries={leaveEntries} holidays={holidays} onRefetch={refetch} /></div>}
             {tab === 'employees' && <div className="overflow-y-auto"><EmployeesPanel employees={employees} onRefetch={refetch} /></div>}

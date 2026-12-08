@@ -1,11 +1,3 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
-
-html, body, button, input, select, textarea {
-  font-family: 'Noto Sans Myanmar', 'Myanmar Text', system-ui, sans-serif;
-}
-
-body {
-  line-height: 1.6;
-}
