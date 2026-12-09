@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { calculateTaskFrequencyTotals } from '../src/utils/taskFrequency.ts';
+import { calculateTaskFrequencyTotals, getEmployeeFrequencyDateKeys } from '../src/utils/taskFrequency.ts';
 import type { DailyAssignment, LeaveEntry } from '../src/types/index.ts';
 
 const assignment = (date: string, employee_id: string, task_type_id: string): DailyAssignment => ({
@@ -59,6 +59,18 @@ assert.equal(
   totals.workingDays,
   2,
   'Working Day must count a half-day leave date as a full working day while full leave and training dates are excluded',
+);
+
+const formerEmployee = { join_date: '2027-01-01', leave_date: '2027-01-10' };
+assert.deepEqual(
+  [...getEmployeeFrequencyDateKeys(formerEmployee, new Set(['2027-01-01', '2027-01-10', '2027-01-11']))],
+  ['2027-01-01', '2027-01-10'],
+  'Former staff frequency should include dates through their final employment date only',
+);
+assert.equal(
+  getEmployeeFrequencyDateKeys(formerEmployee, new Set(['2027-02-01', '2027-02-02'])).size,
+  0,
+  'Former staff should not have frequency rows in later months',
 );
 
 console.log('task frequency tests passed');

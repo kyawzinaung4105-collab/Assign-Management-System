@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
 import { addDays, getDatesInRange, parseLocalDate, toDateStr } from '@/utils/dateUtils';
-import { calculateTaskFrequencyTotals } from '@/utils/taskFrequency';
+import { calculateTaskFrequencyTotals, getEmployeeFrequencyDateKeys } from '@/utils/taskFrequency';
 import { PLANNER_START_DATE } from '@/config/planner';
 import type { DailyAssignment, Employee, LeaveEntry, TaskType } from '@/types';
 
@@ -25,7 +25,6 @@ export default function TaskFrequencyPanel({ employees, taskTypes, assignments, 
   const [weekOffset, setWeekOffset] = useState(0);
   const [month, setMonth] = useState(PLANNER_START_DATE.slice(0, 7));
 
-  const activeEmployees = employees.filter(employee => employee.is_active);
   const activeTasks = taskTypes.filter(task => task.is_active);
   const plannerStart = parseLocalDate(PLANNER_START_DATE);
   const weekStart = addDays(plannerStart, weekOffset * 7);
@@ -33,21 +32,24 @@ export default function TaskFrequencyPanel({ employees, taskTypes, assignments, 
   const start = period === 'week' ? weekStart : monthStart;
   const end = period === 'week' ? addDays(weekStart, 6) : new Date(monthStart.getFullYear(), monthStart.getMonth() + 1, 0);
   const dateKeys = new Set(getDatesInRange(start, end).map(toDateStr));
-  const frequencyCounts = activeEmployees.map(employee => {
+  const frequencyCounts = employees.flatMap(employee => {
+    const employeeDateKeys = getEmployeeFrequencyDateKeys(employee, dateKeys);
+    if (!employee.is_active && employeeDateKeys.size === 0) return [];
+
     const totals = calculateTaskFrequencyTotals(
       employee.id,
       activeTasks.map(task => task.id),
       assignments,
       leaveEntries,
-      dateKeys,
+      employeeDateKeys,
     );
 
-    return {
+    return [{
       employee,
       counts: activeTasks.map(task => ({ task, count: totals.counts.get(task.id) ?? 0 })),
       leaveCount: totals.leaveCount,
       workingDays: totals.workingDays,
-    };
+    }];
   });
 
   return (
@@ -75,8 +77,8 @@ export default function TaskFrequencyPanel({ employees, taskTypes, assignments, 
         </div>
       </div>
       <div className="overflow-x-auto px-3 py-4 sm:px-7 sm:py-6">
-        {activeEmployees.length === 0 ? (
-          <p className="py-12 text-center text-sm text-[#5f6b73]">Add staff members to view task frequency.</p>
+        {frequencyCounts.length === 0 ? (
+          <p className="py-12 text-center text-sm text-[#5f6b73]">No staff employed during this period.</p>
         ) : (
           <>
           <div className="space-y-3 md:hidden">

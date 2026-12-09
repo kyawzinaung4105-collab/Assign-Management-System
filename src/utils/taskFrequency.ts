@@ -1,10 +1,20 @@
-import type { DailyAssignment, LeaveEntry } from '../types';
+import type { DailyAssignment, Employee, LeaveEntry } from '../types';
 import { HALF_DAY_UNITS, leaveDurationUnits } from './leaveUtils';
 
 export interface TaskFrequencyTotals {
   counts: Map<string, number>;
   leaveCount: number;
   workingDays: number;
+}
+
+export function getEmployeeFrequencyDateKeys(
+  employee: Pick<Employee, 'join_date' | 'leave_date'>,
+  dateKeys: ReadonlySet<string>,
+): Set<string> {
+  return new Set([...dateKeys].filter(date =>
+    (!employee.join_date || date >= employee.join_date) &&
+    (!employee.leave_date || date <= employee.leave_date),
+  ));
 }
 
 export function calculateTaskFrequencyTotals(
