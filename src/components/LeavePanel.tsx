@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Plus, Trash2, Calendar, Pencil } from 'lucide-react';
+import { Plus, Trash2, Calendar, Pencil, Download } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import type { Employee, LeaveEntry, PublicHoliday, WorkingWeekendDay } from '@/types';
 import { formatLeaveUnits, sumLeaveUnits } from '@/utils/leaveUtils';
@@ -104,6 +104,37 @@ export default function LeavePanel({ employees, leaveEntries, holidays, workingW
     onRefetch();
   };
 
+  const handleExport = () => {
+    const rows = leaveEntries
+      .filter(entry => !filterEmp || entry.employee_id === filterEmp)
+      .sort((a, b) => a.date.localeCompare(b.date));
+    const csvCell = (value: string | number) => `"${String(value).replace(/"/g, '""')}"`;
+    const header = ['Staff ID', 'Staff Name', 'Type', 'Leave Category', 'Date', 'Duration', 'Half Day', 'Days'];
+    const lines = [
+      header,
+      ...rows.map(entry => {
+        const employee = employees.find(item => item.id === entry.employee_id);
+        return [
+          employee?.employee_code ?? '',
+          employee?.name ?? 'Unknown',
+          entry.leave_type,
+          entry.leave_type === 'Leave' ? entry.leave_category ?? '' : '',
+          entry.date,
+          entry.duration,
+          entry.duration === 'Half' ? entry.half_day ?? '' : '',
+          formatLeaveUnits(sumLeaveUnits([entry])),
+        ];
+      }),
+    ].map(row => row.map(csvCell).join(','));
+    const blob = new Blob([`\uFEFF${lines.join('\r\n')}\r\n`], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = `leave-training-${filterEmp || 'all-staff'}.csv`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div className="max-w-4xl mx-auto p-3 sm:p-6 space-y-5 sm:space-y-6">
       <div>
@@ -113,8 +144,9 @@ export default function LeavePanel({ employees, leaveEntries, holidays, workingW
       <div className="flex flex-col sm:flex-row gap-3">
         <select value={filterEmp} onChange={event => setFilterEmp(event.target.value)} className="flex-1 border border-slate-200 rounded-lg px-3 py-2.5 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-300">
           <option value="">All staff</option>
-          {employees.filter(employee => employee.is_active).map(employee => <option key={employee.id} value={employee.id}>{employee.name}</option>)}
+          {employees.map(employee => <option key={employee.id} value={employee.id}>{employee.name}{employee.is_active ? '' : ' (Inactive)'}</option>)}
         </select>
+        <button onClick={handleExport} disabled={!leaveEntries.some(entry => !filterEmp || entry.employee_id === filterEmp)} className="w-full sm:w-auto justify-center flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-slate-700 border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors disabled:opacity-50"><Download size={15} />Export CSV</button>
         <button onClick={() => setShowAdd(true)} className="w-full sm:w-auto justify-center flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-white bg-slate-800 hover:bg-slate-700 rounded-lg transition-colors"><Plus size={15} />Add Leave / Training</button>
       </div>
 
