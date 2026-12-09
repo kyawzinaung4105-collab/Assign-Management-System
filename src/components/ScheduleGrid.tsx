@@ -47,17 +47,18 @@ function capacityErrorMessage(error: InsufficientStaffError): string {
 }
 
 export default function ScheduleGrid({ employees, taskTypes, leaveEntries, holidays, workingWeekendDays, assignments, callPlans, loading, onRefetch }: Props) {
-  const [weekOffset, setWeekOffset] = useState(0);
+  const [rosterStartDate, setRosterStartDate] = useState(() => parseLocalDate(PLANNER_START_DATE));
+  const [rosterDays, setRosterDays] = useState(7);
   const [assigning, setAssigning] = useState<string | null>(null);
   const [assignmentError, setAssignmentError] = useState('');
+  const [planError, setPlanError] = useState<{ date: string; message: string } | null>(null);
   const [assignmentNotice, setAssignmentNotice] = useState('');
   const [override, setOverride] = useState<OverrideTarget | null>(null);
   const [callPlanDate, setCallPlanDate] = useState<string | null>(null);
-  const [planningDate, setPlanningDate] = useState(toDateStr(new Date(Math.max(new Date().getTime(), parseLocalDate(PLANNER_START_DATE).getTime()))));
+  const [planningDate, setPlanningDate] = useState(() => toDateStr(new Date(Math.max(addDays(new Date(), 1).getTime(), parseLocalDate(PLANNER_START_DATE).getTime()))));
 
   const plannerStart = parseLocalDate(PLANNER_START_DATE);
-  const weekStart = addDays(plannerStart, Math.max(0, weekOffset) * 7);
-  const dates = getDatesInRange(weekStart, addDays(weekStart, 6));
+  const dates = getDatesInRange(rosterStartDate, addDays(rosterStartDate, rosterDays - 1));
   const activeEmployees = employees.filter(employee => employee.is_active);
   const activeTasks = taskTypes.filter(task => task.is_active);
   const holidayMap = new Map(holidays.map(holiday => [holiday.date, holiday.name]));
@@ -79,21 +80,21 @@ export default function ScheduleGrid({ employees, taskTypes, leaveEntries, holid
 
   const handleAutoAssignDate = async (date: string) => {
     setAssigning(date);
-    setAssignmentError('');
+    setPlanError(null);
     setAssignmentNotice('');
-    if (date < PLANNER_START_DATE || isDateClosed(date)) {
-      setAssignmentError(`${longDate(parseLocalDate(date))} is not an available work day.`);
+    if (date < PLANNER_START_DATE || isLockedDate(date) || isDateClosed(date)) {
+      setPlanError({ date, message: `${longDate(parseLocalDate(date))} is not an available future work day.` });
       setAssigning(null);
       return;
     }
     const plansForDate = callPlans.filter(plan => plan.date === date);
     if (plansForDate.length === 0) {
-      setAssignmentError(`No daily task plan is saved for ${longDate(parseLocalDate(date))}. Save the selected tasks first, then generate the assignments.`);
+      setPlanError({ date, message: `No daily task plan is saved for ${longDate(parseLocalDate(date))}. Save the selected tasks first, then generate the assignments.` });
       setAssigning(null);
       return;
     }
     if (!plansForDate.some(plan => activeTasks.some(task => task.id === plan.task_type_id))) {
-      setAssignmentError('The saved plan has no active task types. Activate a task type and save the plan again.');
+      setPlanError({ date, message: `The saved plan for ${longDate(parseLocalDate(date))} has no active task types. Activate a task type and save the plan again.` });
       setAssigning(null);
       return;
     }
@@ -103,7 +104,12 @@ export default function ScheduleGrid({ employees, taskTypes, leaveEntries, holid
     try {
       results = autoAssignDate(date, activeEmployees, activeTasks, leaveEntries, assignmentsForGeneration, callPlans, holidays, workingWeekendDays, PLANNER_START_DATE);
     } catch (error) {
-      setAssignmentError(error instanceof InsufficientStaffError ? capacityErrorMessage(error) : error instanceof TaskRotationError ? error.message : 'Assignment failed. Please review the plan and try again.');
+      const message = error instanceof InsufficientStaffError
+        ? capacityErrorMessage(error)
+        : error instanceof TaskRotationError
+          ? `${longDate(parseLocalDate(date))}: ${error.message}`
+          : `Assignment failed for ${longDate(parseLocalDate(date))}. Please review the plan and try again.`;
+      setPlanError({ date, message });
       setAssigning(null);
       return;
     }
@@ -115,7 +121,7 @@ export default function ScheduleGrid({ employees, taskTypes, leaveEntries, holid
       if (error) {
         console.error(error);
         const reason = [error.code, error.message, error.hint].filter(Boolean).join(': ');
-        setAssignmentError(`Could not save the assignments${reason ? ` — ${reason}` : '. Check the connection and try again.'}`);
+        setPlanError({ date, message: `Could not save the assignments for ${longDate(parseLocalDate(date))}${reason ? ` — ${reason}` : '. Check the connection and try again.'}` });
         setAssigning(null);
         onRefetch();
         return;
@@ -143,7 +149,7 @@ export default function ScheduleGrid({ employees, taskTypes, leaveEntries, holid
       const { error } = await supabase.from('daily_assignments').delete().in('id', obsoleteAutomaticIds);
       if (error) {
         console.error(error);
-        setAssignmentError('New assignments were saved, but some outdated automatic assignments could not be removed. Refresh the schedule and try again.');
+        setPlanError({ date, message: `New assignments for ${longDate(parseLocalDate(date))} were saved, but some outdated automatic assignments could not be removed. Refresh the schedule and try again.` });
         setAssigning(null);
         onRefetch();
         return;
@@ -154,75 +160,6 @@ export default function ScheduleGrid({ employees, taskTypes, leaveEntries, holid
     } else {
       setAssignmentNotice(`${results.length} assignments were saved for ${longDate(parseLocalDate(date))}.`);
     }
-    setAssigning(null);
-    onRefetch();
-  };
-
-  const handleAutoAssignAll = async () => {
-    setAssigning('all');
-    setAssignmentError('');
-    const capacityIssues: string[] = [];
-    let workingAssignments = [...assignments];
-    for (const date of dates) {
-      const dateString = toDateStr(date);
-      if (isLockedDate(dateString) || isDateClosed(dateString) || (callPlanMap.get(dateString)?.length ?? 0) === 0) continue;
-
-      const previousAutomatic = workingAssignments.filter(
-        assignment => assignment.date === dateString && !assignment.is_manual,
-      );
-      const assignmentsForGeneration = workingAssignments.filter(
-        assignment => assignment.date !== dateString || assignment.is_manual,
-      );
-      let results: ReturnType<typeof autoAssignDate>;
-      try {
-        results = autoAssignDate(dateString, activeEmployees, activeTasks, leaveEntries, assignmentsForGeneration, callPlans, holidays, workingWeekendDays, PLANNER_START_DATE);
-      } catch (error) {
-        if (error instanceof InsufficientStaffError) capacityIssues.push(capacityErrorMessage(error));
-        else if (error instanceof TaskRotationError) capacityIssues.push(error.message);
-        else capacityIssues.push(`${longDate(parseLocalDate(dateString))}: Assignment failed. This date was not changed.`);
-        continue;
-      }
-
-      const { error: clearError } = await supabase.from('daily_assignments')
-        .delete().eq('date', dateString).eq('is_manual', false);
-      if (clearError) {
-        console.error(clearError);
-        capacityIssues.push(`${longDate(parseLocalDate(dateString))}: Could not replace the previous automatic assignments.`);
-        continue;
-      }
-      workingAssignments = assignmentsForGeneration;
-      if (results.length === 0) continue;
-
-      const { error } = await supabase.from('daily_assignments').upsert(
-        results.map(result => ({ date: dateString, employee_id: result.employeeId, task_type_id: result.taskTypeId, is_manual: false })),
-        { onConflict: 'date,employee_id' },
-      );
-      if (error) {
-        console.error(error);
-        continue;
-      }
-
-      const previousByEmployee = new Map(previousAutomatic.map(assignment => [assignment.employee_id, assignment.task_type_id]));
-      const changedResults = results.filter(result => previousByEmployee.get(result.employeeId) !== result.taskTypeId);
-      if (changedResults.length > 0) {
-        await supabase.from('assignment_history').insert(changedResults.map(result => ({
-          date: dateString,
-          employee_id: result.employeeId,
-          previous_task_type_id: previousByEmployee.get(result.employeeId) ?? null,
-          new_task_type_id: result.taskTypeId,
-          source: 'automatic' as const,
-          reason: null,
-        })));
-      }
-      workingAssignments.push(...results.map(result => ({
-        id: `generated-${dateString}-${result.employeeId}`,
-        date: dateString,
-        employee_id: result.employeeId,
-        task_type_id: result.taskTypeId,
-        is_manual: false,
-      })));
-    }
-    if (capacityIssues.length > 0) setAssignmentError(`Some dates were not assigned:\n${capacityIssues.join('\n')}`);
     setAssigning(null);
     onRefetch();
   };
@@ -292,9 +229,18 @@ export default function ScheduleGrid({ employees, taskTypes, leaveEntries, holid
   }));
   const hasNextPlan = nextRunPlans.length > 0;
 
-  const handleTomorrowAction = () => {
-    if (hasNextPlan) handleAutoAssignDate(nextRunString);
-    else setCallPlanDate(nextRunString);
+  const handleGeneratePlan = () => {
+    setAssignmentError('');
+    if (planningDate < PLANNER_START_DATE || isLockedDate(planningDate) || isDateClosed(planningDate)) {
+      void handleAutoAssignDate(planningDate);
+      return;
+    }
+
+    const lastVisibleDate = toDateStr(dates[dates.length - 1]);
+    if (planningDate < toDateStr(rosterStartDate) || planningDate > lastVisibleDate) {
+      setRosterStartDate(parseLocalDate(planningDate));
+    }
+    void handleAutoAssignDate(planningDate);
   };
 
   return (
@@ -307,21 +253,22 @@ export default function ScheduleGrid({ employees, taskTypes, leaveEntries, holid
             <p className="mt-2 text-sm text-[#596770]">Set the calls first, then generate a balanced plan from your history.</p>
           </div>
           <div className="flex flex-col sm:flex-row sm:items-end gap-3">
-            <label className="w-full sm:w-auto text-sm font-semibold text-[#596770] uppercase tracking-wider">Planning date<div className="mt-1 flex items-center gap-2 bg-[#f6f3ee] border border-[#e4ded5] rounded-lg px-3 py-2 text-sm text-[#444b51] normal-case tracking-normal"><CalendarClock size={14} className="text-[#8d969d] shrink-0" /><input type="date" min={toDateStr(new Date(Math.max(addDays(new Date(), 1).getTime(), plannerStart.getTime())))} value={planningDate} onChange={event => setPlanningDate(event.target.value)} className="min-w-0 w-full bg-transparent outline-none text-sm" /></div></label>
+            <label className="w-full sm:w-auto text-sm font-semibold text-[#596770] uppercase tracking-wider">Plan Date<div className="mt-1 flex items-center gap-2 bg-[#f6f3ee] border border-[#e4ded5] rounded-lg px-3 py-2 text-sm text-[#444b51] normal-case tracking-normal"><CalendarClock size={14} className="text-[#8d969d] shrink-0" /><input type="date" min={toDateStr(new Date(Math.max(addDays(new Date(), 1).getTime(), plannerStart.getTime())))} value={planningDate} onChange={event => { setPlanningDate(event.target.value); setAssignmentError(''); setPlanError(null); setAssignmentNotice(''); }} className="min-w-0 w-full bg-transparent outline-none text-sm" /></div></label>
             <button onClick={() => setCallPlanDate(planningDate)} disabled={isLockedDate(planningDate) || isDateClosed(planningDate)} className="h-10 w-full sm:w-auto px-3.5 rounded-lg border border-[#ded7ce] bg-white text-sm font-semibold text-[#535a60] hover:border-[#aaa198] transition-colors disabled:cursor-not-allowed disabled:opacity-40"><PhoneCall size={13} className="inline mr-1.5" />Plan calls</button>
-            <button onClick={handleTomorrowAction} disabled={assigning !== null} className="h-10 w-full sm:w-auto px-4 rounded-lg bg-[#eb6e60] text-white text-sm font-bold hover:bg-[#d95e51] shadow-[0_5px_12px_rgba(220,96,82,0.2)] transition-colors disabled:opacity-60"><Sparkles size={13} className="inline mr-1.5" />{hasNextPlan ? (assigning === nextRunString ? 'Generating...' : 'Generate tomorrow') : 'Plan tomorrow'}</button>
+            <button onClick={handleGeneratePlan} disabled={assigning !== null} className="h-10 w-full sm:w-auto px-4 rounded-lg bg-[#eb6e60] text-white text-sm font-bold hover:bg-[#d95e51] shadow-[0_5px_12px_rgba(220,96,82,0.2)] transition-colors disabled:opacity-60"><Sparkles size={13} className="inline mr-1.5" />{assigning === planningDate ? 'Generating...' : 'Generate Plan'}</button>
           </div>
         </div>
       </section>
 
       {assignmentError && <div role="alert" className="flex gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm leading-6 text-red-800 whitespace-pre-line"><CircleAlert size={18} className="mt-1 shrink-0" /><p>{assignmentError}</p></div>}
+      {planError?.date === planningDate && <div role="alert" className="flex gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm leading-6 text-red-800 whitespace-pre-line"><CircleAlert size={18} className="mt-1 shrink-0" /><p>{planError.message}</p></div>}
       {assignmentNotice && <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm leading-6 text-emerald-800">{assignmentNotice}</div>}
 
       <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_275px] gap-5 items-start">
         <section className="bg-[#fffdfa] border border-[#e5ded4] rounded-2xl overflow-hidden shadow-[0_12px_35px_rgba(62,47,33,0.05)] min-w-0">
           <div className="px-4 sm:px-6 pt-5 pb-4 flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-[#eee8df]">
-            <div><p className="text-sm uppercase tracking-[0.18em] font-bold text-[#5a6670]">7-day view</p><h3 className="mt-1 text-lg font-semibold tracking-[-0.02em] text-[#252b30]">Roster overview</h3><p className="text-sm text-[#5f6b73] mt-1">Auto route work while keeping assignments balanced. Use the trash icon on a future date to clear its assignments.</p></div>
-              <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto"><button onClick={() => setWeekOffset(offset => Math.max(0, offset - 1))} disabled={weekOffset <= 0} className="p-2 rounded-md border border-[#e6dfd6] text-[#596770] hover:bg-[#f6f2ec] transition-colors disabled:cursor-not-allowed disabled:opacity-40"><ChevronLeft size={15} /></button><span className="text-sm text-[#4f5d66] min-w-[115px] text-center">{shortDate(dates[0])} — {shortDate(dates[6])}</span><button onClick={() => setWeekOffset(offset => offset + 1)} className="p-2 rounded-md border border-[#e6dfd6] text-[#596770] hover:bg-[#f6f2ec] transition-colors"><ChevronRight size={15} /></button><button onClick={() => setWeekOffset(0)} className="p-2 rounded-md text-[#596770] hover:bg-[#f6f2ec] transition-colors" title="Planner start"><RefreshCw size={14} /></button><button onClick={handleAutoAssignAll} disabled={assigning !== null} className="flex items-center gap-1.5 rounded-md bg-[#252f3c] px-3 py-2 text-sm font-bold text-white hover:bg-[#1b2531] disabled:opacity-50"><Sparkles size={12} />{assigning === 'all' ? 'Generating...' : 'Generate week'}</button></div>
+            <div><p className="text-sm uppercase tracking-[0.18em] font-bold text-[#5a6670]">{rosterDays}-day view</p><h3 className="mt-1 text-lg font-semibold tracking-[-0.02em] text-[#252b30]">Roster View</h3><p className="text-sm text-[#5f6b73] mt-1">Choose how many days to display. Generate Plan only updates the selected date.</p></div>
+              <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto"><button onClick={() => setRosterStartDate(current => new Date(Math.max(addDays(current, -rosterDays).getTime(), plannerStart.getTime())))} disabled={toDateStr(rosterStartDate) <= PLANNER_START_DATE} className="p-2 rounded-md border border-[#e6dfd6] text-[#596770] hover:bg-[#f6f2ec] transition-colors disabled:cursor-not-allowed disabled:opacity-40"><ChevronLeft size={15} /></button><span className="text-sm text-[#4f5d66] min-w-[115px] text-center">{shortDate(dates[0])} — {shortDate(dates[dates.length - 1])}</span><button onClick={() => setRosterStartDate(current => addDays(current, rosterDays))} className="p-2 rounded-md border border-[#e6dfd6] text-[#596770] hover:bg-[#f6f2ec] transition-colors"><ChevronRight size={15} /></button><button onClick={() => setRosterStartDate(plannerStart)} className="p-2 rounded-md text-[#596770] hover:bg-[#f6f2ec] transition-colors" title="Planner start"><RefreshCw size={14} /></button><label className="flex items-center gap-2 text-sm font-semibold text-[#596770]">Days<select aria-label="Roster view days" value={rosterDays} onChange={event => setRosterDays(Number(event.target.value))} className="rounded-md border border-[#e6dfd6] bg-white px-2 py-2 text-sm text-[#4f5d66]">{Array.from({ length: 10 }, (_, index) => index + 1).map(days => <option key={days} value={days}>{days}</option>)}</select></label></div>
           </div>
 
           <div className="overflow-x-auto">
@@ -335,7 +282,7 @@ export default function ScheduleGrid({ employees, taskTypes, leaveEntries, holid
         </section>
 
         <aside className="space-y-4">
-          <section className="bg-[#fffdfa] border border-[#e5ded4] border-t-2 border-t-[#eb6e60] rounded-2xl p-5 shadow-[0_12px_35px_rgba(62,47,33,0.05)]"><div className="flex items-start justify-between"><div><p className="text-sm uppercase tracking-[0.16em] font-bold text-[#5a6670]">Next action</p><h3 className="mt-1 text-sm font-semibold text-[#343b40]">{longDate(nextRun)}</h3></div><span className="w-2 h-2 bg-[#5ab58b] rounded-full mt-1" /></div><div className="mt-5 flex items-end justify-between"><div><p className="text-3xl font-semibold tracking-[-0.06em] text-[#eb6e60]">{nextRunAssignments}</p><p className="text-sm text-[#5f6b73] mt-1">of {nextRunAvailable} available</p></div><ArrowRight size={17} className="text-[#64707a] mb-1" /></div><div className="mt-4 pt-4 border-t border-[#eee8df]"><p className="text-sm font-semibold text-[#596770]">{hasNextPlan ? 'Task assignments' : 'No calls selected yet'}</p>{hasNextPlan && <table className="mt-2 w-full text-sm"><thead><tr className="border-b border-[#eee8df] text-left text-[#5a6670]"><th className="py-1.5 font-semibold">Task</th><th className="py-1.5 text-right font-semibold">Assigned</th></tr></thead><tbody>{nextRunTaskSummary.map(({ task, assigned }, index) => <tr key={`${task?.id ?? 'task'}-${index}`} className="border-b border-[#f2eee8] last:border-0"><td className="py-2 font-medium text-[#343b40]">{task?.name ?? 'Unknown'}</td><td className="py-2 text-right font-bold text-[#343b40]">{assigned}</td></tr>)}</tbody></table>}<button onClick={handleTomorrowAction} className="mt-4 w-full flex items-center justify-center gap-2 py-2.5 rounded-lg border border-[#ddd5cb] text-sm font-semibold text-[#555d62] hover:bg-[#f7f3ee] transition-colors"><PhoneCall size={12} />{hasNextPlan ? 'Generate balanced plan' : 'Plan calls for this day'}</button></div></section>
+          <section className="bg-[#fffdfa] border border-[#e5ded4] border-t-2 border-t-[#eb6e60] rounded-2xl p-5 shadow-[0_12px_35px_rgba(62,47,33,0.05)]"><div className="flex items-start justify-between"><div><p className="text-sm uppercase tracking-[0.16em] font-bold text-[#5a6670]">Next action</p><h3 className="mt-1 text-sm font-semibold text-[#343b40]">{longDate(nextRun)}</h3></div><span className="w-2 h-2 bg-[#5ab58b] rounded-full mt-1" /></div><div className="mt-5 flex items-end justify-between"><div><p className="text-3xl font-semibold tracking-[-0.06em] text-[#eb6e60]">{nextRunAssignments}</p><p className="text-sm text-[#5f6b73] mt-1">of {nextRunAvailable} available</p></div><ArrowRight size={17} className="text-[#64707a] mb-1" /></div><div className="mt-4 pt-4 border-t border-[#eee8df]"><p className="text-sm font-semibold text-[#596770]">{hasNextPlan ? 'Task assignments' : 'No calls selected yet'}</p>{hasNextPlan && <table className="mt-2 w-full text-sm"><thead><tr className="border-b border-[#eee8df] text-left text-[#5a6670]"><th className="py-1.5 font-semibold">Task</th><th className="py-1.5 text-right font-semibold">Assigned</th></tr></thead><tbody>{nextRunTaskSummary.map(({ task, assigned }, index) => <tr key={`${task?.id ?? 'task'}-${index}`} className="border-b border-[#f2eee8] last:border-0"><td className="py-2 font-medium text-[#343b40]">{task?.name ?? 'Unknown'}</td><td className="py-2 text-right font-bold text-[#343b40]">{assigned}</td></tr>)}</tbody></table>}</div></section>
 
           <section className="bg-[#fffdfa] border border-[#e5ded4] rounded-2xl p-5 shadow-[0_12px_35px_rgba(62,47,33,0.04)]"><p className="text-sm uppercase tracking-[0.16em] font-bold text-[#5a6670]">Availability</p><h3 className="mt-1 text-sm font-semibold text-[#343b40]">Leave & training</h3>{todayLeaves.length === 0 && tomorrowLeaves.length === 0 ? <p className="mt-4 text-sm text-[#5f6b73]">No leave or training scheduled for today or tomorrow.</p> : <div className="mt-4 space-y-4">{[{ label: 'Today', date: todayString, entries: todayLeaves }, { label: 'Tomorrow', date: tomorrowString, entries: tomorrowLeaves }].map(({ label, date, entries }) => <div key={date}><p className="mb-2 text-sm font-bold uppercase tracking-[0.12em] text-[#8b7568]">{label} <span className="font-medium normal-case tracking-normal text-[#8b969d]">· {shortDate(parseLocalDate(date))}</span></p>{entries.length === 0 ? <p className="text-sm text-[#8b969d]">Everyone is available.</p> : <div className="space-y-2">{entries.map(leave => <div key={leave.id} className="flex items-center justify-between gap-2 text-sm"><span className="truncate text-[#555d62]">{employees.find(employee => employee.id === leave.employee_id)?.name ?? 'Unknown staff'}</span><span className={`shrink-0 rounded-md px-2 py-1 text-sm font-bold ${leave.leave_type === 'Training' ? 'bg-[#fff1d7] text-[#a56c19]' : 'bg-[#ffe4df] text-[#b64f43]'}`}>{leave.leave_type}</span></div>)}</div>}</div>)}</div>}<button className="mt-4 text-sm font-semibold text-[#4f5d66] hover:text-[#eb6e60] transition-colors">View availability <ArrowRight size={11} className="inline ml-1" /></button></section>
         </aside>
