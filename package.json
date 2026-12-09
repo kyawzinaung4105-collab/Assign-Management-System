@@ -9,6 +9,7 @@
     "lint": "eslint .",
     "test:scheduler": "tsx tests/scheduler.test.ts",
     "test:frequency": "tsx tests/taskFrequency.test.ts",
+    "test:leave": "tsx tests/leaveUtils.test.ts",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.app.json"
   },

@@ -1,18 +1,19 @@
 import { useState } from 'react';
 import { X, Calendar } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
-import type { Employee, PublicHoliday } from '@/types';
+import type { Employee, PublicHoliday, WorkingWeekendDay } from '@/types';
 
 const STANDARD_LEAVE_CATEGORIES = ['Casual Leave', 'Annual Leave', 'Medical Leave', 'Exam Leave', 'Unpaid Leave'] as const;
 
 interface Props {
   employees: Employee[];
   holidays: PublicHoliday[];
+  workingWeekendDays: WorkingWeekendDay[];
   onClose: () => void;
   onSaved: () => void;
 }
 
-export default function AddLeaveModal({ employees, holidays, onClose, onSaved }: Props) {
+export default function AddLeaveModal({ employees, holidays, workingWeekendDays, onClose, onSaved }: Props) {
   const [selectedEmployeeIds, setSelectedEmployeeIds] = useState<string[]>([]);
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
@@ -50,6 +51,7 @@ export default function AddLeaveModal({ employees, holidays, onClose, onSaved }:
     const start = new Date(dateFrom + 'T00:00:00');
     const endDate = new Date(end + 'T00:00:00');
     const holidayDates = new Set(holidays.map(holiday => holiday.date));
+    const workingWeekendDates = new Set(workingWeekendDays.map(day => day.date));
     const rows: { employee_id: string; date: string; leave_type: string; leave_category: string | null; duration: string; half_day: string | null }[] = [];
     const current = new Date(start);
     while (current <= endDate) {
@@ -57,7 +59,9 @@ export default function AddLeaveModal({ employees, holidays, onClose, onSaved }:
       const month = String(current.getMonth() + 1).padStart(2, '0');
       const day = String(current.getDate()).padStart(2, '0');
       const dateKey = `${year}-${month}-${day}`;
-      if (current.getDay() !== 0 && current.getDay() !== 6 && !holidayDates.has(dateKey)) {
+      const isWorkingWeekend = workingWeekendDates.has(dateKey);
+      const isWeekend = current.getDay() === 0 || current.getDay() === 6;
+      if (!holidayDates.has(dateKey) && (!isWeekend || isWorkingWeekend)) {
         for (const employeeId of selectedEmployeeIds) {
           rows.push({
             employee_id: employeeId,

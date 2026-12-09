@@ -1,4 +1,5 @@
 import type { DailyAssignment, LeaveEntry } from '../types';
+import { HALF_DAY_UNITS, leaveDurationUnits } from './leaveUtils';
 
 export interface TaskFrequencyTotals {
   counts: Map<string, number>;
@@ -34,12 +35,12 @@ export function calculateTaskFrequencyTotals(
 
     const leaveDuration = durationByDate.get(assignment.date);
     if (leaveDuration === 'Full') continue;
-    counts.set(assignment.task_type_id, currentCount + (leaveDuration === 'Half' ? 0.5 : 1));
+    counts.set(assignment.task_type_id, currentCount + (leaveDuration === 'Half' ? HALF_DAY_UNITS : 1));
   }
 
   const leaveCount = employeeLeaves
     .filter(entry => entry.leave_type === 'Leave')
-    .reduce((total, entry) => total + (entry.duration === 'Half' ? 0.5 : 1), 0);
+    .reduce((total, entry) => total + leaveDurationUnits(entry), 0);
   const workingDays = [...counts.values()].reduce((total, count) => total + count, 0);
 
   return { counts, leaveCount, workingDays };

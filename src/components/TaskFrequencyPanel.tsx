@@ -85,7 +85,7 @@ export default function TaskFrequencyPanel({ employees, taskTypes, assignments, 
                 <tr className="bg-[#355c66] text-left">
                   <th className="sticky left-0 z-10 border-r border-[#5f7e85] bg-[#355c66] px-4 py-3.5 text-sm font-bold uppercase tracking-[0.14em] text-white">Name</th>
                   {activeTasks.map(task => <th key={task.id} className="border-r border-[#5f7e85] px-3 py-3.5 text-center text-sm font-bold text-white whitespace-nowrap">{task.name}</th>)}
-                  <th className="border-r border-[#5f7e85] bg-[#a56c19] px-3 py-3.5 text-center text-sm font-bold uppercase tracking-[0.14em] text-white">Leave</th>
+                  <th className="border-r border-[#5f7e85] bg-[#a56c19] px-3 py-3.5 text-center text-sm font-bold uppercase tracking-[0.14em] text-white">Leave Count</th>
                   <th className="bg-[#e56f61] px-3 py-3.5 text-center text-sm font-bold uppercase tracking-[0.14em] text-white">Working Day</th>
                 </tr>
               </thead>
