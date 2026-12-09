@@ -23,6 +23,9 @@ export default function CallPlanModal({ date, taskTypes, plans, availableEmploye
   const [err, setErr] = useState('');
   const activeTasks = taskTypes.filter(t => t.is_active);
   const locked = isLockedDate(date);
+  const requestedHeadcount = Object.values(selected).reduce((total, count) => total + count, 0);
+  const remainingCapacity = availableEmployeeCount - requestedHeadcount;
+  const exceedsCapacity = remainingCapacity < 0;
 
   const toggle = (id: string) => {
     setSelected(current => {
@@ -39,7 +42,6 @@ export default function CallPlanModal({ date, taskTypes, plans, availableEmploye
 
   const handleSave = async () => {
     if (locked) { setErr('Completed dates are locked. Choose a future date.'); return; }
-    const requestedHeadcount = Object.values(selected).reduce((total, count) => total + count, 0);
     if (requestedHeadcount > availableEmployeeCount) {
       setErr(`This plan requires ${requestedHeadcount} people, but only ${availableEmployeeCount} are available on that day. Please adjust the headcount/task types or review the leave records. The plan was not saved, and no assignments were generated.`);
       return;
@@ -74,7 +76,14 @@ export default function CallPlanModal({ date, taskTypes, plans, availableEmploye
           <button onClick={onClose} className="p-2 hover:bg-slate-100 rounded-lg transition-colors"><X size={18} className="text-slate-500" /></button>
         </div>
         <div className="p-5">
-          <p className="text-sm text-slate-600 mb-4">Available staff for this date: <strong>{availableEmployeeCount}</strong>. Select each task and set how many people should handle it. If the total exceeds availability, the system blocks saving rather than reducing a call type automatically.</p>
+          <div aria-live="polite" className={`mb-4 rounded-lg border p-3 ${exceedsCapacity ? 'border-red-200 bg-red-50' : 'border-emerald-200 bg-emerald-50'}`}>
+            <div className="grid grid-cols-3 gap-2 text-center">
+              <div><p className="text-xs font-medium text-slate-500">People needed</p><p className={`mt-0.5 text-lg font-bold ${exceedsCapacity ? 'text-red-700' : 'text-slate-800'}`}>{requestedHeadcount}</p></div>
+              <div className="border-x border-slate-200"><p className="text-xs font-medium text-slate-500">Available</p><p className="mt-0.5 text-lg font-bold text-slate-800">{availableEmployeeCount}</p></div>
+              <div><p className="text-xs font-medium text-slate-500">{exceedsCapacity ? 'Over by' : 'Remaining'}</p><p className={`mt-0.5 text-lg font-bold ${exceedsCapacity ? 'text-red-700' : 'text-emerald-700'}`}>{Math.abs(remainingCapacity)}</p></div>
+            </div>
+            {exceedsCapacity && <p className="mt-2 text-center text-xs font-semibold text-red-700">Selected task headcounts exceed the available staff. Reduce the counts before saving.</p>}
+          </div>
           <div className="space-y-2">
             {activeTasks.map(task => {
               const headcount = selected[task.id];
@@ -103,7 +112,7 @@ export default function CallPlanModal({ date, taskTypes, plans, availableEmploye
         </div>
         <div className="p-5 pt-0 flex gap-2">
           <button onClick={onClose} className="flex-1 px-4 py-2.5 text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors">Cancel</button>
-          <button onClick={handleSave} disabled={locked || saving || Object.keys(selected).length === 0}
+          <button onClick={handleSave} disabled={locked || saving || Object.keys(selected).length === 0 || exceedsCapacity}
             className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium text-white bg-slate-800 hover:bg-slate-700 rounded-lg transition-colors disabled:opacity-50">
             <Save size={14} />
             {saving ? 'Saving...' : 'Save call plan'}
