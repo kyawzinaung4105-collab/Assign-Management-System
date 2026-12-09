@@ -13,6 +13,13 @@ export class InsufficientStaffError extends Error {
   }
 }
 
+export class TaskRotationError extends Error {
+  constructor(public date: string, message: string) {
+    super(message);
+    this.name = 'TaskRotationError';
+  }
+}
+
 interface Candidate {
   employeeId: string;
   taskTypeId: string;
@@ -32,15 +39,51 @@ function dateDistance(from: string, to: string): number {
   return Math.max(0, Math.round((localDate(to).getTime() - localDate(from).getTime()) / 86_400_000));
 }
 
+function previousCalendarDate(date: string): string {
+  const previous = localDate(date);
+  previous.setDate(previous.getDate() - 1);
+  return `${previous.getFullYear()}-${String(previous.getMonth() + 1).padStart(2, '0')}-${String(previous.getDate()).padStart(2, '0')}`;
+}
+
+function canCompleteSlots(
+  slotCounts: Map<string, number>,
+  employeeIds: string[],
+  tasksAssignedPreviousDay: Set<string>,
+): boolean {
+  const slots: string[] = [];
+  for (const [taskTypeId, count] of slotCounts) {
+    for (let index = 0; index < count; index += 1) slots.push(taskTypeId);
+  }
+
+  const employeeToSlot = new Map<string, number>();
+  const matchSlot = (slotIndex: number, visitedEmployees: Set<string>): boolean => {
+    const taskTypeId = slots[slotIndex];
+    for (const employeeId of employeeIds) {
+      if (tasksAssignedPreviousDay.has(`${employeeId}__${taskTypeId}`) || visitedEmployees.has(employeeId)) continue;
+      visitedEmployees.add(employeeId);
+      const previousSlot = employeeToSlot.get(employeeId);
+      if (previousSlot === undefined || matchSlot(previousSlot, visitedEmployees)) {
+        employeeToSlot.set(employeeId, slotIndex);
+        return true;
+      }
+    }
+    return false;
+  };
+
+  for (let slotIndex = 0; slotIndex < slots.length; slotIndex += 1) {
+    if (!matchSlot(slotIndex, new Set())) return false;
+  }
+  return true;
+}
+
 function compareCandidates(a: Candidate, b: Candidate): number {
-  // The order is the published policy: first close the monthly gap for the
-  // requested task, then spread total work, then avoid weekly/all-time repeats.
-  // This keeps manual task changes in the same fairness calculation as auto
-  // assignments while still giving the roster a deterministic tie-break.
-  return a.monthlyTaskLoad - b.monthlyTaskLoad
+  // A prior-day repeat is forbidden before candidates reach this comparator.
+  // Among feasible choices, first balance each task within the current week,
+  // then consider monthly task counts and overall workload.
+  return a.weeklyTaskLoad - b.weeklyTaskLoad
+    || a.monthlyTaskLoad - b.monthlyTaskLoad
     || a.totalLoad - b.totalLoad
     || a.sameTaskLoad - b.sameTaskLoad
-    || a.weeklyTaskLoad - b.weeklyTaskLoad
     || b.daysSinceLastAssignment - a.daysSinceLastAssignment
     || a.sortOrder - b.sortOrder
     || a.employeeId.localeCompare(b.employeeId)
@@ -82,6 +125,23 @@ export function autoAssignDate(
   const available = employees
     .filter(employee => employee.is_active && !fullDayLeaveIds.has(employee.id) && !alreadyAssignedIds.has(employee.id))
     .sort((a, b) => a.sort_order - b.sort_order || a.id.localeCompare(b.id));
+
+  const previousDate = previousCalendarDate(date);
+  const tasksAssignedPreviousDay = new Set(
+    existingAssignments
+      .filter(assignment => assignment.date === previousDate
+        && !leaveEntries.some(entry => entry.date === previousDate && entry.employee_id === assignment.employee_id && entry.duration === 'Full'))
+      .map(assignment => `${assignment.employee_id}__${assignment.task_type_id}`),
+  );
+  const manualRepeat = existingAssignments.find(assignment =>
+    assignment.date === date
+      && assignment.is_manual
+      && tasksAssignedPreviousDay.has(`${assignment.employee_id}__${assignment.task_type_id}`),
+  );
+  if (manualRepeat) {
+    const taskName = taskTypes.find(task => task.id === manualRepeat.task_type_id)?.name ?? 'the same task';
+    throw new TaskRotationError(date, `${taskName} is already manually assigned to the same employee on consecutive days. Change the manual assignment before generating this date.`);
+  }
 
   const eligibleEmployeeIds = new Set(employees
     .filter(employee => employee.is_active && !fullDayLeaveIds.has(employee.id))
@@ -133,6 +193,17 @@ export function autoAssignDate(
       Math.max(0, (plannedForDate.find(plan => plan.task_type_id === task.id)?.headcount ?? 1) - (manualAssignmentsByTask.get(task.id) ?? 0)),
     ]),
   );
+  for (const task of activeTasks) {
+    const required = remainingSlots.get(task.id) ?? 0;
+    const eligible = available.filter(employee => !tasksAssignedPreviousDay.has(`${employee.id}__${task.id}`)).length;
+    if (required > eligible) {
+      throw new TaskRotationError(date, `Cannot assign ${task.name} on ${date} without repeating it on consecutive days: ${required} slot(s) requested, but only ${eligible} employee(s) are eligible. Adjust that day's plan or assignments.`);
+    }
+  }
+  if (!canCompleteSlots(remainingSlots, available.map(employee => employee.id), tasksAssignedPreviousDay)) {
+    throw new TaskRotationError(date, `Cannot fill all planned task slots on ${date} without assigning the same task to anyone on consecutive days. Adjust the task headcounts or assignments.`);
+  }
+
   const assignedToday = new Set<string>();
   const results: AssignResult[] = [];
 
@@ -143,6 +214,7 @@ export function autoAssignDate(
       const counts = countByEmployee.get(employee.id)!;
       for (const task of activeTasks) {
         if ((remainingSlots.get(task.id) ?? 0) <= 0) continue;
+        if (tasksAssignedPreviousDay.has(`${employee.id}__${task.id}`)) continue;
         candidates.push({
           employeeId: employee.id,
           taskTypeId: task.id,
@@ -155,9 +227,19 @@ export function autoAssignDate(
         });
       }
     }
-    if (candidates.length === 0) break;
-    candidates.sort(compareCandidates);
-    const selected = candidates[0];
+    const feasibleCandidates = candidates.filter(candidate => {
+      const slotsAfterCandidate = new Map(remainingSlots);
+      slotsAfterCandidate.set(candidate.taskTypeId, (slotsAfterCandidate.get(candidate.taskTypeId) ?? 0) - 1);
+      const employeesAfterCandidate = available
+        .filter(employee => !assignedToday.has(employee.id) && employee.id !== candidate.employeeId)
+        .map(employee => employee.id);
+      return canCompleteSlots(slotsAfterCandidate, employeesAfterCandidate, tasksAssignedPreviousDay);
+    });
+    if (feasibleCandidates.length === 0) {
+      throw new TaskRotationError(date, `Cannot complete the planned task assignments on ${date} without assigning the same task to anyone on consecutive days. Adjust the task headcounts or assignments.`);
+    }
+    feasibleCandidates.sort(compareCandidates);
+    const selected = feasibleCandidates[0];
     assignedToday.add(selected.employeeId);
     remainingSlots.set(selected.taskTypeId, (remainingSlots.get(selected.taskTypeId) ?? 0) - 1);
     results.push({ employeeId: selected.employeeId, taskTypeId: selected.taskTypeId });

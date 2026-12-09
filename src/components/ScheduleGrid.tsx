@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ArrowRight, CalendarClock, ChevronLeft, ChevronRight, CircleAlert, Pencil, PhoneCall, RefreshCw, Sparkles } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
-import { autoAssignDate, InsufficientStaffError } from '@/utils/scheduler';
+import { autoAssignDate, InsufficientStaffError, TaskRotationError } from '@/utils/scheduler';
 import { toDateStr, getDatesInRange, addDays, getDayName, parseLocalDate, isLockedDate } from '@/utils/dateUtils';
 import type { Employee, TaskType, LeaveEntry, PublicHoliday, WorkingWeekendDay, DailyAssignment, DailyCallPlan } from '@/types';
 import AssignOverrideModal from './AssignOverrideModal';
@@ -103,7 +103,7 @@ export default function ScheduleGrid({ employees, taskTypes, leaveEntries, holid
     try {
       results = autoAssignDate(date, activeEmployees, activeTasks, leaveEntries, assignmentsForGeneration, callPlans, holidays, workingWeekendDays, PLANNER_START_DATE);
     } catch (error) {
-      setAssignmentError(error instanceof InsufficientStaffError ? capacityErrorMessage(error) : 'Assignment failed. Please review the plan and try again.');
+      setAssignmentError(error instanceof InsufficientStaffError ? capacityErrorMessage(error) : error instanceof TaskRotationError ? error.message : 'Assignment failed. Please review the plan and try again.');
       setAssigning(null);
       return;
     }
@@ -178,6 +178,7 @@ export default function ScheduleGrid({ employees, taskTypes, leaveEntries, holid
         results = autoAssignDate(dateString, activeEmployees, activeTasks, leaveEntries, assignmentsForGeneration, callPlans, holidays, workingWeekendDays, PLANNER_START_DATE);
       } catch (error) {
         if (error instanceof InsufficientStaffError) capacityIssues.push(capacityErrorMessage(error));
+        else if (error instanceof TaskRotationError) capacityIssues.push(error.message);
         else capacityIssues.push(`${longDate(parseLocalDate(dateString))}: Assignment failed. This date was not changed.`);
         continue;
       }

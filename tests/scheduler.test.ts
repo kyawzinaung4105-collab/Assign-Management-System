@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { autoAssignDate, InsufficientStaffError } from '../src/utils/scheduler.ts';
+import { autoAssignDate, InsufficientStaffError, TaskRotationError } from '../src/utils/scheduler.ts';
 import type {
   DailyAssignment,
   DailyCallPlan,
@@ -177,5 +177,60 @@ const leaveAfterAssignmentResults = run(
   [plan('2027-01-08', 't1', 1)],
 );
 assert.equal(leaveAfterAssignmentResults[0]?.employeeId, 'e1', 'an assignment on a later-added full-day leave must not count as completed work');
+
+const noConsecutiveRepeatResults = run(
+  '2027-01-08',
+  [],
+  [
+    assignment('2027-01-07', 'e1', 't1'),
+    assignment('2027-01-05', 'e2', 't1'),
+    assignment('2027-01-06', 'e2', 't1'),
+    assignment('2027-01-04', 'e3', 't1'),
+    assignment('2027-01-05', 'e3', 't2'),
+    assignment('2027-01-06', 'e3', 't2'),
+  ],
+  [plan('2027-01-08', 't1')],
+);
+assert.notEqual(noConsecutiveRepeatResults[0]?.employeeId, 'e1', 'the employee assigned this task yesterday must not receive it again today, even if their monthly count is lower');
+
+const allowedAfterOneDayGapResults = autoAssignDate(
+  '2027-01-09',
+  employees,
+  tasks,
+  [leave('2027-01-09', 'e2'), leave('2027-01-09', 'e3')],
+  [assignment('2027-01-07', 'e1', 't1')],
+  [plan('2027-01-09', 't1')],
+  [],
+  [workingWeekendDay('2027-01-09')],
+  '2027-01-01',
+);
+assert.equal(allowedAfterOneDayGapResults[0]?.employeeId, 'e1', 'the same task may be assigned again after a full calendar day without that task');
+
+assert.throws(
+  () => run('2027-01-08', [], [
+    assignment('2027-01-07', 'e1', 't1'),
+    assignment('2027-01-07', 'e2', 't1'),
+    assignment('2027-01-07', 'e3', 't1'),
+  ], [plan('2027-01-08', 't1')]),
+  TaskRotationError,
+  'the scheduler must report a rotation conflict instead of assigning a task consecutively when no eligible employee is available',
+);
+
+const weeklyTaskBalanceResults = run(
+  '2027-02-10',
+  [],
+  [
+    assignment('2027-02-08', 'e1', 't1'),
+    assignment('2027-02-02', 'e2', 't1'),
+    assignment('2027-02-03', 'e2', 't2'),
+    assignment('2027-02-04', 'e2', 't2'),
+    assignment('2027-02-01', 'e3', 't1'),
+    assignment('2027-02-02', 'e3', 't2'),
+    assignment('2027-02-03', 'e3', 't2'),
+    assignment('2027-02-05', 'e3', 't2'),
+  ],
+  [plan('2027-02-10', 't1')],
+);
+assert.equal(weeklyTaskBalanceResults[0]?.employeeId, 'e2', 'within-week task counts must be balanced before total workload or monthly task counts');
 
 console.log('scheduler tests passed');

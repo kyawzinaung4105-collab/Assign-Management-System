@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { X, Save } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import type { Employee, TaskType, DailyAssignment } from '@/types';
+import { addDays, parseLocalDate, toDateStr } from '@/utils/dateUtils';
 
 interface Props {
   date: string;
@@ -24,6 +25,24 @@ export default function AssignOverrideModal({ date, employee, taskTypes, existin
     if (!taskTypeId) return;
     setSaving(true);
     setErr('');
+    const previousDate = toDateStr(addDays(parseLocalDate(date), -1));
+    const { data: previousAssignment, error: previousDayError } = await supabase
+      .from('daily_assignments')
+      .select('task_type_id')
+      .eq('date', previousDate)
+      .eq('employee_id', employee.id)
+      .maybeSingle();
+    if (previousDayError) {
+      setErr(`Could not check the previous day's assignment. ${previousDayError.message}`);
+      setSaving(false);
+      return;
+    }
+    if (previousAssignment?.task_type_id === taskTypeId) {
+      setErr('The same task cannot be assigned to the same employee on consecutive days. Choose a different task or leave a day between assignments.');
+      setSaving(false);
+      return;
+    }
+
     const { error } = await supabase.from('daily_assignments').upsert(
       { date, employee_id: employee.id, task_type_id: taskTypeId, is_manual: true },
       { onConflict: 'date,employee_id' }
