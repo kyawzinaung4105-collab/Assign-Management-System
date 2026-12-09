@@ -79,7 +79,31 @@ export default function TaskFrequencyPanel({ employees, taskTypes, assignments, 
         {activeEmployees.length === 0 ? (
           <p className="py-12 text-center text-sm text-[#5f6b73]">Add staff members to view task frequency.</p>
         ) : (
-          <div className="overflow-hidden rounded-xl border border-[#d9d1c7] bg-white shadow-[0_4px_16px_rgba(62,47,33,0.04)]">
+          <>
+          <div className="space-y-3 md:hidden">
+            {frequencyCounts.map(({ employee, counts, leaveCount, workingDays }) => (
+              <article key={employee.id} className="overflow-hidden rounded-xl border border-[#d9d1c7] bg-white shadow-[0_4px_16px_rgba(62,47,33,0.04)]">
+                <h4 className="border-b border-[#d9d1c7] bg-[#355c66] px-4 py-3 text-sm font-bold text-white">{employee.name}</h4>
+                <dl className="grid grid-cols-2 gap-px bg-[#e7e0d7]">
+                  {counts.map(({ task, count }) => (
+                    <div key={task.id} className="flex min-h-12 items-center justify-between gap-2 bg-[#fffdfa] px-3 py-2">
+                      <dt className="min-w-0 break-words text-xs font-medium leading-4 text-[#596770]">{task.name}</dt>
+                      <dd className="shrink-0 text-sm font-bold text-[#343b40]">{count > 0 ? formatCount(count) : <span className="font-normal text-[#b8afa5]">—</span>}</dd>
+                    </div>
+                  ))}
+                  <div className="flex min-h-12 items-center justify-between gap-2 bg-[#fff8e9] px-3 py-2">
+                    <dt className="text-xs font-bold leading-4 text-[#8a5a15]">Leave Count</dt>
+                    <dd className="shrink-0 text-sm font-bold text-[#8a5a15]">{leaveCount > 0 ? formatCount(leaveCount) : <span className="font-normal text-[#b8afa5]">—</span>}</dd>
+                  </div>
+                  <div className="flex min-h-12 items-center justify-between gap-2 bg-[#fff1ed] px-3 py-2">
+                    <dt className="text-xs font-bold leading-4 text-[#c65348]">Working Day</dt>
+                    <dd className="shrink-0 text-sm font-bold text-[#c65348]">{formatCount(workingDays)}</dd>
+                  </div>
+                </dl>
+              </article>
+            ))}
+          </div>
+          <div className="hidden overflow-hidden rounded-xl border border-[#d9d1c7] bg-white shadow-[0_4px_16px_rgba(62,47,33,0.04)] md:block">
             <table className="w-full min-w-[1050px] border-collapse">
               <thead>
                 <tr className="bg-[#355c66] text-left">
@@ -101,6 +125,7 @@ export default function TaskFrequencyPanel({ employees, taskTypes, assignments, 
               </tbody>
             </table>
           </div>
+          </>
         )}
       </div>
     </section>
