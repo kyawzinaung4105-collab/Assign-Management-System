@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowRight, CalendarClock, ChevronLeft, ChevronRight, CircleAlert, Pencil, PhoneCall, RefreshCw, Sparkles } from 'lucide-react';
+import { ArrowRight, CalendarClock, ChevronLeft, ChevronRight, CircleAlert, Pencil, PhoneCall, RefreshCw, Sparkles, Trash2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { autoAssignDate, InsufficientStaffError, TaskRotationError } from '@/utils/scheduler';
 import { toDateStr, getDatesInRange, addDays, getDayName, parseLocalDate, isLockedDate } from '@/utils/dateUtils';
@@ -227,6 +227,56 @@ export default function ScheduleGrid({ employees, taskTypes, leaveEntries, holid
     onRefetch();
   };
 
+  const handleClearDateAssignments = async (date: string) => {
+    if (isLockedDate(date)) {
+      setAssignmentError(`${longDate(parseLocalDate(date))} is today or a completed date and cannot be cleared.`);
+      return;
+    }
+
+    setAssigning(date);
+    setAssignmentError('');
+    setAssignmentNotice('');
+    const { data, error } = await supabase
+      .from('daily_assignments')
+      .select('id')
+      .eq('date', date);
+    if (error) {
+      setAssignmentError(`Could not load the saved assignments. ${error.message}`);
+      setAssigning(null);
+      return;
+    }
+
+    const assignmentIds = (data ?? []).map(assignment => assignment.id);
+    if (assignmentIds.length === 0) {
+      setAssignmentNotice(`There are no saved assignments to remove for ${longDate(parseLocalDate(date))}.`);
+      setAssigning(null);
+      onRefetch();
+      return;
+    }
+
+    const confirmed = window.confirm(
+      `Delete all ${assignmentIds.length} saved assignment(s) for ${longDate(parseLocalDate(date))}? Only assignments for this date will be removed. The call plan, leave/training entries, and assignment history will be kept.`,
+    );
+    if (!confirmed) {
+      setAssigning(null);
+      return;
+    }
+
+    const { error: deleteError } = await supabase
+      .from('daily_assignments')
+      .delete()
+      .in('id', assignmentIds);
+    if (deleteError) {
+      setAssignmentError(`Could not remove the assignments. ${deleteError.message}`);
+      setAssigning(null);
+      return;
+    }
+
+    setAssignmentNotice(`${assignmentIds.length} assignment(s) were removed for ${longDate(parseLocalDate(date))}. The call plan and assignment history were kept.`);
+    setAssigning(null);
+    onRefetch();
+  };
+
   const nextRun = getNextWorkingDate(new Date(), holidays, workingWeekendDays);
   const nextRunString = toDateStr(nextRun);
   const nextRunPlans = callPlanMap.get(nextRunString) ?? [];
@@ -270,13 +320,13 @@ export default function ScheduleGrid({ employees, taskTypes, leaveEntries, holid
       <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_275px] gap-5 items-start">
         <section className="bg-[#fffdfa] border border-[#e5ded4] rounded-2xl overflow-hidden shadow-[0_12px_35px_rgba(62,47,33,0.05)] min-w-0">
           <div className="px-4 sm:px-6 pt-5 pb-4 flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-[#eee8df]">
-            <div><p className="text-sm uppercase tracking-[0.18em] font-bold text-[#5a6670]">7-day view</p><h3 className="mt-1 text-lg font-semibold tracking-[-0.02em] text-[#252b30]">Roster overview</h3><p className="text-sm text-[#5f6b73] mt-1">Auto route work while keeping assignments balanced</p></div>
+            <div><p className="text-sm uppercase tracking-[0.18em] font-bold text-[#5a6670]">7-day view</p><h3 className="mt-1 text-lg font-semibold tracking-[-0.02em] text-[#252b30]">Roster overview</h3><p className="text-sm text-[#5f6b73] mt-1">Auto route work while keeping assignments balanced. Use the trash icon on a future date to clear its assignments.</p></div>
               <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto"><button onClick={() => setWeekOffset(offset => Math.max(0, offset - 1))} disabled={weekOffset <= 0} className="p-2 rounded-md border border-[#e6dfd6] text-[#596770] hover:bg-[#f6f2ec] transition-colors disabled:cursor-not-allowed disabled:opacity-40"><ChevronLeft size={15} /></button><span className="text-sm text-[#4f5d66] min-w-[115px] text-center">{shortDate(dates[0])} — {shortDate(dates[6])}</span><button onClick={() => setWeekOffset(offset => offset + 1)} className="p-2 rounded-md border border-[#e6dfd6] text-[#596770] hover:bg-[#f6f2ec] transition-colors"><ChevronRight size={15} /></button><button onClick={() => setWeekOffset(0)} className="p-2 rounded-md text-[#596770] hover:bg-[#f6f2ec] transition-colors" title="Planner start"><RefreshCw size={14} /></button><button onClick={handleAutoAssignAll} disabled={assigning !== null} className="flex items-center gap-1.5 rounded-md bg-[#252f3c] px-3 py-2 text-sm font-bold text-white hover:bg-[#1b2531] disabled:opacity-50"><Sparkles size={12} />{assigning === 'all' ? 'Generating...' : 'Generate week'}</button></div>
           </div>
 
           <div className="overflow-x-auto">
             {loading ? <div className="h-64 flex items-center justify-center"><div className="w-7 h-7 border-[3px] border-[#e5ded4] border-t-[#eb6e60] rounded-full animate-spin" /></div> : activeEmployees.length === 0 ? <div className="h-64 flex flex-col items-center justify-center text-[#5f6b73]"><CircleAlert size={30} className="mb-2" /><p className="text-sm">Add staff members to start planning.</p></div> : <table className="w-full min-w-[760px] border-collapse">
-              <thead><tr className="text-left border-b border-[#eee8df]"><th className="w-[170px] px-5 py-3 text-sm uppercase tracking-[0.16em] text-[#5a6670] font-bold">Staff</th>{dates.map(date => { const dateString = toDateStr(date); const special = isDateClosed(dateString); const today = dateString === toDateStr(new Date()); return <th key={dateString} className={`px-2 py-3 min-w-[100px] text-center border-l border-[#f0ebe4] ${special ? 'bg-[#faf7f3]' : today ? 'bg-[#fff3f0]' : ''}`}><p className={`text-sm uppercase font-bold tracking-wider ${today ? 'text-[#e36b5e]' : 'text-[#5a6670]'}`}>{getDayName(date)}</p><p className="mt-1 text-sm font-semibold text-[#444b51]">{date.getDate()} {monthName(date).slice(0, 3)}</p></th>; })}</tr></thead>
+              <thead><tr className="text-left border-b border-[#eee8df]"><th className="w-[170px] px-5 py-3 text-sm uppercase tracking-[0.16em] text-[#5a6670] font-bold">Staff</th>{dates.map(date => { const dateString = toDateStr(date); const special = isDateClosed(dateString); const today = dateString === toDateStr(new Date()); const assignmentCount = assignments.filter(assignment => assignment.date === dateString).length; return <th key={dateString} className={`px-2 py-3 min-w-[100px] text-center border-l border-[#f0ebe4] ${special ? 'bg-[#faf7f3]' : today ? 'bg-[#fff3f0]' : ''}`}><p className={`text-sm uppercase font-bold tracking-wider ${today ? 'text-[#e36b5e]' : 'text-[#5a6670]'}`}>{getDayName(date)}</p><div className="mt-1 flex items-center justify-center gap-1"><p className="text-sm font-semibold text-[#444b51]">{date.getDate()} {monthName(date).slice(0, 3)}</p>{assignmentCount > 0 && !isLockedDate(dateString) && <button type="button" aria-label={`Clear ${assignmentCount} assignments for ${longDate(parseLocalDate(dateString))}`} title={`Delete ${assignmentCount} assignment(s) saved for this future day`} onClick={() => void handleClearDateAssignments(dateString)} disabled={assigning !== null} className="inline-flex items-center gap-0.5 rounded p-1 text-[#8b7568] hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-50"><Trash2 size={12} /><span className="text-xs">{assignmentCount}</span></button>}</div></th>; })}</tr></thead>
               <tbody>{activeEmployees.map((employee, index) => <tr key={employee.id} className="border-b border-[#f0ebe4] last:border-b-0 hover:bg-[#fff9f5] transition-colors"><td className="px-5 py-3"><div className="flex items-center gap-2.5"><div className="w-7 h-7 rounded-full bg-[#e9eef6] text-[#54709a] flex items-center justify-center text-sm font-bold">{employee.name.split(' ').map(part => part[0]).slice(0, 2).join('')}</div><div className="min-w-0"><p className="text-sm font-semibold text-[#30373d] truncate">{employee.name}</p><p className="text-sm text-[#5f6b73]">{index % 2 === 0 ? 'Active' : 'On rotation'}</p></div></div></td>{dates.map(date => { const dateString = toDateStr(date); const special = isDateClosed(dateString); const closedLabel = holidayMap.get(dateString) ?? 'Weekend day off'; const leave = leaveMap.get(`${dateString}__${employee.id}`); const assignment = assignmentMap.get(`${dateString}__${employee.id}`); const task = assignment ? taskMap.get(assignment.task_type_id) : null; return <td key={dateString} className={`px-2 py-2 text-center border-l border-[#f0ebe4] ${special ? 'bg-[#faf7f3]' : ''}`}>{special ? <span className="text-sm text-[#64707a]">{closedLabel}</span> : leave?.duration === 'Full' ? <span className={`inline-flex px-3 py-1.5 rounded-md text-base font-bold ${leave.leave_type === 'Training' ? 'bg-[#fff1d7] text-[#a56c19]' : 'bg-[#ffe4df] text-[#b64f43]'}`}>{leave.leave_type === 'Leave' ? leave.leave_category ?? 'Leave' : 'Training'}</span> : task ? <button onClick={() => setOverride({ date: dateString, employee, existing: assignment! })} className="group inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-base font-bold hover:brightness-95 transition-all" style={{ background: task.color + '20', color: task.color }}><span>{task.name}</span>{leave?.duration === 'Half' && <span className="text-sm font-semibold opacity-80">{leave.half_day === 'Morning' ? 'AM' : 'PM'}</span>}{assignment?.is_manual && <span className="text-sm font-semibold opacity-80">M</span>}<Pencil size={9} className="opacity-0 group-hover:opacity-60" /></button> : <button onClick={() => setOverride({ date: dateString, employee, existing: null })} className="text-sm text-[#64707a] hover:text-[#4f5d66] transition-colors">Unassigned</button>}</td>; })}</tr>)}</tbody>
             </table>}
           </div>
