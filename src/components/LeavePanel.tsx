@@ -105,24 +105,23 @@ export default function LeavePanel({ employees, leaveEntries, holidays, workingW
   };
 
   const handleExport = () => {
-    const rows = leaveEntries
-      .filter(entry => !filterEmp || entry.employee_id === filterEmp)
-      .sort((a, b) => a.date.localeCompare(b.date));
+    const rows = [...groups].sort((a, b) => a.from.localeCompare(b.from));
     const csvCell = (value: string | number) => `"${String(value).replace(/"/g, '""')}"`;
-    const header = ['Staff ID', 'Staff Name', 'Type', 'Leave Category', 'Date', 'Duration', 'Half Day', 'Days'];
+    const header = ['Staff ID', 'Staff Name', 'Type', 'Leave Category', 'Start Date', 'End Date', 'Duration', 'Half Day', 'Days'];
     const lines = [
       header,
-      ...rows.map(entry => {
-        const employee = employees.find(item => item.id === entry.employee_id);
+      ...rows.map(group => {
+        const employee = employees.find(item => item.id === group.employeeId);
         return [
           employee?.employee_code ?? '',
-          employee?.name ?? 'Unknown',
-          entry.leave_type,
-          entry.leave_type === 'Leave' ? entry.leave_category ?? '' : '',
-          entry.date,
-          entry.duration,
-          entry.duration === 'Half' ? entry.half_day ?? '' : '',
-          formatLeaveUnits(sumLeaveUnits([entry])),
+          group.employeeName,
+          group.leaveType,
+          group.leaveType === 'Leave' ? group.leaveCategory ?? '' : '',
+          group.from,
+          group.to,
+          group.duration,
+          group.duration === 'Half' ? group.halfDay ?? '' : '',
+          formatLeaveUnits(sumLeaveUnits(group.entries)),
         ];
       }),
     ].map(row => row.map(csvCell).join(','));
@@ -146,7 +145,7 @@ export default function LeavePanel({ employees, leaveEntries, holidays, workingW
           <option value="">All staff</option>
           {employees.map(employee => <option key={employee.id} value={employee.id}>{employee.name}{employee.is_active ? '' : ' (Inactive)'}</option>)}
         </select>
-        <button onClick={handleExport} disabled={!leaveEntries.some(entry => !filterEmp || entry.employee_id === filterEmp)} className="w-full sm:w-auto justify-center flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-slate-700 border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors disabled:opacity-50"><Download size={15} />Export CSV</button>
+        <button onClick={handleExport} className="w-full sm:w-auto justify-center flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-slate-700 border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors"><Download size={15} />Export CSV</button>
         <button onClick={() => setShowAdd(true)} className="w-full sm:w-auto justify-center flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-white bg-slate-800 hover:bg-slate-700 rounded-lg transition-colors"><Plus size={15} />Add Leave / Training</button>
       </div>
 
