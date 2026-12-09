@@ -50,6 +50,7 @@ export default function ScheduleGrid({ employees, taskTypes, leaveEntries, holid
   const [weekOffset, setWeekOffset] = useState(0);
   const [assigning, setAssigning] = useState<string | null>(null);
   const [assignmentError, setAssignmentError] = useState('');
+  const [assignmentNotice, setAssignmentNotice] = useState('');
   const [override, setOverride] = useState<OverrideTarget | null>(null);
   const [callPlanDate, setCallPlanDate] = useState<string | null>(null);
   const [planningDate, setPlanningDate] = useState(toDateStr(new Date(Math.max(new Date().getTime(), parseLocalDate(PLANNER_START_DATE).getTime()))));
@@ -79,7 +80,20 @@ export default function ScheduleGrid({ employees, taskTypes, leaveEntries, holid
   const handleAutoAssignDate = async (date: string) => {
     setAssigning(date);
     setAssignmentError('');
+    setAssignmentNotice('');
     if (date < PLANNER_START_DATE || isDateClosed(date)) {
+      setAssignmentError(`${longDate(parseLocalDate(date))} is not an available work day.`);
+      setAssigning(null);
+      return;
+    }
+    const plansForDate = callPlans.filter(plan => plan.date === date);
+    if (plansForDate.length === 0) {
+      setAssignmentError(`No daily task plan is saved for ${longDate(parseLocalDate(date))}. Save the selected tasks first, then generate the assignments.`);
+      setAssigning(null);
+      return;
+    }
+    if (!plansForDate.some(plan => activeTasks.some(task => task.id === plan.task_type_id))) {
+      setAssignmentError('The saved plan has no active task types. Activate a task type and save the plan again.');
       setAssigning(null);
       return;
     }
@@ -93,14 +107,6 @@ export default function ScheduleGrid({ employees, taskTypes, leaveEntries, holid
       setAssigning(null);
       return;
     }
-    const { error: clearError } = await supabase.from('daily_assignments').delete().eq('date', date).eq('is_manual', false);
-    if (clearError) {
-      console.error(clearError);
-      setAssignmentError('Could not replace the previous automatic assignments. Please try again.');
-      setAssigning(null);
-      onRefetch();
-      return;
-    }
     if (results.length > 0) {
       const { error } = await supabase.from('daily_assignments').upsert(
         results.map(result => ({ date, employee_id: result.employeeId, task_type_id: result.taskTypeId, is_manual: false })),
@@ -109,21 +115,41 @@ export default function ScheduleGrid({ employees, taskTypes, leaveEntries, holid
       if (error) {
         console.error(error);
         setAssignmentError('Could not save the assignments. Check the connection and try again.');
+        setAssigning(null);
+        onRefetch();
+        return;
       }
-      else {
-        const previousByEmployee = new Map(previousAutomatic.map(assignment => [assignment.employee_id, assignment.task_type_id]));
-        const changedResults = results.filter(result => previousByEmployee.get(result.employeeId) !== result.taskTypeId);
-        if (changedResults.length > 0) {
-          await supabase.from('assignment_history').insert(changedResults.map(result => ({
-            date,
-            employee_id: result.employeeId,
-            previous_task_type_id: previousByEmployee.get(result.employeeId) ?? null,
-            new_task_type_id: result.taskTypeId,
-            source: 'automatic' as const,
-            reason: null,
-          })));
-        }
+
+      const previousByEmployee = new Map(previousAutomatic.map(assignment => [assignment.employee_id, assignment.task_type_id]));
+      const changedResults = results.filter(result => previousByEmployee.get(result.employeeId) !== result.taskTypeId);
+      if (changedResults.length > 0) {
+        await supabase.from('assignment_history').insert(changedResults.map(result => ({
+          date,
+          employee_id: result.employeeId,
+          previous_task_type_id: previousByEmployee.get(result.employeeId) ?? null,
+          new_task_type_id: result.taskTypeId,
+          source: 'automatic' as const,
+          reason: null,
+        })));
       }
+    }
+
+    const generatedEmployeeIds = new Set(results.map(result => result.employeeId));
+    const obsoleteAutomaticIds = previousAutomatic
+      .filter(assignment => !generatedEmployeeIds.has(assignment.employee_id))
+      .map(assignment => assignment.id);
+    if (obsoleteAutomaticIds.length > 0) {
+      const { error } = await supabase.from('daily_assignments').delete().in('id', obsoleteAutomaticIds);
+      if (error) {
+        console.error(error);
+        setAssignmentError('New assignments were saved, but some outdated automatic assignments could not be removed. Refresh the schedule and try again.');
+        setAssigning(null);
+        onRefetch();
+        return;
+      }
+    }
+    if (results.length === 0) {
+      setAssignmentNotice('All planned task slots are already covered by manual assignments; no automatic assignments were needed.');
     }
     setAssigning(null);
     onRefetch();
@@ -235,6 +261,7 @@ export default function ScheduleGrid({ employees, taskTypes, leaveEntries, holid
       </section>
 
       {assignmentError && <div role="alert" className="flex gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm leading-6 text-red-800 whitespace-pre-line"><CircleAlert size={18} className="mt-1 shrink-0" /><p>{assignmentError}</p></div>}
+      {assignmentNotice && <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm leading-6 text-emerald-800">{assignmentNotice}</div>}
 
       <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_275px] gap-5 items-start">
         <section className="bg-[#fffdfa] border border-[#e5ded4] rounded-2xl overflow-hidden shadow-[0_12px_35px_rgba(62,47,33,0.05)] min-w-0">
