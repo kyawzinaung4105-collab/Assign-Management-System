@@ -114,7 +114,8 @@ export default function ScheduleGrid({ employees, taskTypes, leaveEntries, holid
       );
       if (error) {
         console.error(error);
-        setAssignmentError('Could not save the assignments. Check the connection and try again.');
+        const reason = [error.code, error.message, error.hint].filter(Boolean).join(': ');
+        setAssignmentError(`Could not save the assignments${reason ? ` — ${reason}` : '. Check the connection and try again.'}`);
         setAssigning(null);
         onRefetch();
         return;
@@ -150,6 +151,8 @@ export default function ScheduleGrid({ employees, taskTypes, leaveEntries, holid
     }
     if (results.length === 0) {
       setAssignmentNotice('All planned task slots are already covered by manual assignments; no automatic assignments were needed.');
+    } else {
+      setAssignmentNotice(`${results.length} assignments were saved for ${longDate(parseLocalDate(date))}.`);
     }
     setAssigning(null);
     onRefetch();
