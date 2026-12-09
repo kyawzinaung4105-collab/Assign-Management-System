@@ -98,10 +98,8 @@ export default function App() {
           <div className="px-3 py-4 sm:px-6 sm:py-5 lg:px-8 lg:py-7 max-w-[1500px] mx-auto">
             <div className="flex flex-wrap items-end justify-between gap-3 mb-5">
               <div>
-                <p className="text-sm uppercase tracking-[0.2em] text-[#9b8879] font-bold">Operations / {rangeStart.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</p>
                 <h2 className="mt-1 text-2xl sm:text-[30px] leading-tight tracking-[-0.03em] font-semibold text-[#20252b]">{activeNav.label}</h2>
               </div>
-              {tab !== 'schedule' && <p className="hidden sm:block text-sm text-[#8c8984]">Manage the details behind your daily plan</p>}
             </div>
 
             {error && <div className="mb-4 p-3 bg-[#fff0ed] border border-[#f6c7bd] rounded-lg text-sm text-[#a7463b]">We could not load the latest planning data. {error}</div>}

@@ -66,7 +66,6 @@ export default function TaskTypesPanel({ taskTypes, onRefetch }: Props) {
     <div className="max-w-2xl mx-auto p-3 sm:p-6 space-y-5 sm:space-y-6">
       <div>
         <h2 className="text-lg font-bold text-slate-800 mb-1">Task Types</h2>
-        <p className="text-sm text-slate-500">Define the types of work that can be assigned to staff each day.</p>
       </div>
 
       <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5">

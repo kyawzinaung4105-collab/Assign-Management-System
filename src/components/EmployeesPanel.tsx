@@ -204,7 +204,7 @@ export default function EmployeesPanel({ employees, onRefetch }: Props) {
   return (
     <div className="max-w-5xl mx-auto p-3 sm:p-6 space-y-5 sm:space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div><h2 className="text-lg font-bold text-slate-800 mb-1">Staff Members</h2><p className="text-sm text-slate-500">Track each staff member&apos;s joining date, leaving date, current status, and exit reason.</p></div>
+        <div><h2 className="text-lg font-bold text-slate-800 mb-1">Staff Members</h2></div>
         <div className="flex flex-wrap items-center gap-2"><input ref={importRef} type="file" accept=".csv,text/csv" onChange={handleImport} className="hidden" /><button onClick={handleDownloadTemplate} className="flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"><Download size={14} />Template</button><button onClick={() => importRef.current?.click()} disabled={saving} className="flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"><Upload size={14} />Import</button><button onClick={handleExport} disabled={employees.length === 0} className="flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"><Download size={14} />Export</button></div>
       </div>
 

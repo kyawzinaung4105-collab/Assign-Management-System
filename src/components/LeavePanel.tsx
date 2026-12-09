@@ -108,7 +108,6 @@ export default function LeavePanel({ employees, leaveEntries, holidays, workingW
     <div className="max-w-4xl mx-auto p-3 sm:p-6 space-y-5 sm:space-y-6">
       <div>
         <h2 className="text-lg font-bold text-slate-800 mb-1">Leave & Training</h2>
-        <p className="text-sm text-slate-500">Leave periods are grouped into one row. Half-day leave counts as 0.5 day. Public holidays and non-working Saturdays/Sundays are excluded from the leave-day count.</p>
       </div>
 
       <div className="flex flex-col sm:flex-row gap-3">
