@@ -14,6 +14,11 @@ export default function TaskTypesPanel({ taskTypes, onRefetch }: Props) {
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [err, setErr] = useState('');
   const activeTaskCount = taskTypes.filter(task => task.is_active).length;
+  const inactiveTaskCount = taskTypes.length - activeTaskCount;
+  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
+  const filteredTaskTypes = taskTypes.filter(task =>
+    statusFilter === 'all' || task.is_active === (statusFilter === 'active'),
+  );
 
   const handleAdd = async () => {
     if (!name.trim()) return;
@@ -94,18 +99,19 @@ export default function TaskTypesPanel({ taskTypes, onRefetch }: Props) {
       </div>
 
       <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-        <div className="px-5 py-3 border-b border-slate-100 flex items-center justify-between gap-3">
+        <div className="px-5 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
           <h3 className="text-sm font-semibold text-slate-700">All Task Types</h3>
-          <div className="flex items-center gap-2 text-sm font-semibold">
-            <span className="rounded-full bg-slate-100 px-2.5 py-1 text-slate-700">{taskTypes.length} total</span>
-            <span className="rounded-full bg-green-50 px-2.5 py-1 text-green-700">{activeTaskCount} active</span>
+          <div className="flex flex-wrap items-center gap-2 text-sm font-semibold">
+            <button type="button" onClick={() => setStatusFilter('all')} aria-pressed={statusFilter === 'all'} className={`rounded-full px-2.5 py-1 ${statusFilter === 'all' ? 'bg-slate-700 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}>All {taskTypes.length}</button>
+            <button type="button" onClick={() => setStatusFilter('active')} aria-pressed={statusFilter === 'active'} className={`rounded-full px-2.5 py-1 ${statusFilter === 'active' ? 'bg-green-700 text-white' : 'bg-green-50 text-green-700 hover:bg-green-100'}`}>Active {activeTaskCount}</button>
+            <button type="button" onClick={() => setStatusFilter('inactive')} aria-pressed={statusFilter === 'inactive'} className={`rounded-full px-2.5 py-1 ${statusFilter === 'inactive' ? 'bg-slate-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>Inactive {inactiveTaskCount}</button>
           </div>
         </div>
-        {taskTypes.length === 0 ? (
-          <p className="text-sm text-slate-400 text-center py-8">No task types yet.</p>
+        {filteredTaskTypes.length === 0 ? (
+          <p className="text-sm text-slate-400 text-center py-8">{taskTypes.length === 0 ? 'No task types yet.' : `No ${statusFilter} task types.`}</p>
         ) : (
           <ul className="divide-y divide-slate-50">
-            {taskTypes.map(t => (
+            {filteredTaskTypes.map(t => (
               <li key={t.id} className="flex items-center justify-between px-5 py-3 hover:bg-slate-50/60 transition-colors">
                 <div className="flex items-center gap-3">
                   <span className="w-4 h-4 rounded flex-shrink-0" style={{ background: t.color, opacity: t.is_active ? 1 : 0.3 }} />
