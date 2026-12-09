@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { X, Save } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import type { Employee, TaskType, DailyAssignment } from '@/types';
-import { addDays, parseLocalDate, toDateStr } from '@/utils/dateUtils';
 
 interface Props {
   date: string;
@@ -25,24 +24,6 @@ export default function AssignOverrideModal({ date, employee, taskTypes, existin
     if (!taskTypeId) return;
     setSaving(true);
     setErr('');
-    const previousDate = toDateStr(addDays(parseLocalDate(date), -1));
-    const { data: previousAssignment, error: previousDayError } = await supabase
-      .from('daily_assignments')
-      .select('task_type_id')
-      .eq('date', previousDate)
-      .eq('employee_id', employee.id)
-      .maybeSingle();
-    if (previousDayError) {
-      setErr(`Could not check the previous day's assignment. ${previousDayError.message}`);
-      setSaving(false);
-      return;
-    }
-    if (previousAssignment?.task_type_id === taskTypeId) {
-      setErr('The same task cannot be assigned to the same employee on consecutive days. Choose a different task or leave a day between assignments.');
-      setSaving(false);
-      return;
-    }
-
     const { error } = await supabase.from('daily_assignments').upsert(
       { date, employee_id: employee.id, task_type_id: taskTypeId, is_manual: true },
       { onConflict: 'date,employee_id' }
@@ -76,6 +57,7 @@ export default function AssignOverrideModal({ date, employee, taskTypes, existin
           </button>
         </div>
         <div className="p-5 space-y-3">
+          <p className="rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-600">Manual assignments may repeat the previous day's task. Automatic assignments still prevent consecutive repeats.</p>
           {activeTasks.map(t => (
             <label key={t.id} className="flex items-center gap-3 p-3 rounded-lg border-2 cursor-pointer transition-all"
               style={{ borderColor: taskTypeId === t.id ? t.color : '#e2e8f0', background: taskTypeId === t.id ? t.color + '18' : 'white' }}>

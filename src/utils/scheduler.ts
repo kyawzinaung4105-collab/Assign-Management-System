@@ -133,16 +133,6 @@ export function autoAssignDate(
         && !leaveEntries.some(entry => entry.date === previousDate && entry.employee_id === assignment.employee_id && entry.duration === 'Full'))
       .map(assignment => `${assignment.employee_id}__${assignment.task_type_id}`),
   );
-  const manualRepeat = existingAssignments.find(assignment =>
-    assignment.date === date
-      && assignment.is_manual
-      && tasksAssignedPreviousDay.has(`${assignment.employee_id}__${assignment.task_type_id}`),
-  );
-  if (manualRepeat) {
-    const taskName = taskTypes.find(task => task.id === manualRepeat.task_type_id)?.name ?? 'the same task';
-    throw new TaskRotationError(date, `${taskName} is already manually assigned to the same employee on consecutive days. Change the manual assignment before generating this date.`);
-  }
-
   const eligibleEmployeeIds = new Set(employees
     .filter(employee => employee.is_active && !fullDayLeaveIds.has(employee.id))
     .map(employee => employee.id));

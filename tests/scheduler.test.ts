@@ -193,6 +193,18 @@ const noConsecutiveRepeatResults = run(
 );
 assert.notEqual(noConsecutiveRepeatResults[0]?.employeeId, 'e1', 'the employee assigned this task yesterday must not receive it again today, even if their monthly count is lower');
 
+const manualConsecutiveRepeatResults = run(
+  '2027-01-08',
+  [],
+  [
+    assignment('2027-01-07', 'e1', 't1'),
+    assignment('2027-01-08', 'e1', 't1', true),
+  ],
+  [plan('2027-01-08', 't1', 2)],
+);
+assert.equal(manualConsecutiveRepeatResults.length, 1, 'a manual consecutive repeat must not block automatic assignment of the remaining task slot');
+assert.notEqual(manualConsecutiveRepeatResults[0]?.employeeId, 'e1', 'automatic assignment must still avoid repeating a task for the same employee consecutively');
+
 const allowedAfterOneDayGapResults = autoAssignDate(
   '2027-01-09',
   employees,
