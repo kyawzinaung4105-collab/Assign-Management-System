@@ -48,16 +48,22 @@ export default function CallPlanModal({ date, taskTypes, plans, availableEmploye
     }
     setSaving(true);
     setErr('');
-    const { error: deleteError } = await supabase.from('daily_call_plans').delete().eq('date', date);
-    if (deleteError) { setErr(deleteError.message); setSaving(false); return; }
-    const rows = Object.entries(selected).map(([task_type_id, headcount]) => ({ date, task_type_id, headcount }));
-    if (rows.length > 0) {
-      const { error: insertError } = await supabase.from('daily_call_plans').insert(rows);
-      if (insertError) { setErr(insertError.message); setSaving(false); return; }
+    try {
+      const { error: deleteError } = await supabase.from('daily_call_plans').delete().eq('date', date);
+      if (deleteError) { setErr(deleteError.message); return; }
+      const rows = Object.entries(selected).map(([task_type_id, headcount]) => ({ date, task_type_id, headcount }));
+      if (rows.length > 0) {
+        const { error: insertError } = await supabase.from('daily_call_plans').insert(rows);
+        if (insertError) { setErr(insertError.message); return; }
+      }
+      onSaved();
+      onClose();
+    } catch (saveError) {
+      console.error('Could not save the call plan:', saveError);
+      setErr('Could not connect while saving. Check your internet connection, then close and reopen Call Plan to verify the saved details before trying again.');
+    } finally {
+      setSaving(false);
     }
-    setSaving(false);
-    onSaved();
-    onClose();
   };
 
   const displayDate = new Date(date + 'T00:00:00').toLocaleDateString('en-GB', { weekday: 'long', day: '2-digit', month: 'short', year: 'numeric' });
