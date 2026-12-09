@@ -55,6 +55,10 @@ assert.equal(
   'Training must block task counts and assignments outside the selected period must not count',
 );
 assert.equal(totals.leaveCount, 1.5, 'Leave count must count a full day as 1 and a half day as 0.5, excluding training');
-assert.equal(totals.workingDays, 1.5, 'Working Day must equal weighted task frequency');
+assert.equal(
+  totals.workingDays,
+  2,
+  'Working Day must count a half-day leave date as a full working day while full leave and training dates are excluded',
+);
 
 console.log('task frequency tests passed');

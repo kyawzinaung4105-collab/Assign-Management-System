@@ -27,6 +27,7 @@ export function calculateTaskFrequencyTotals(
   }
 
   const counts = new Map(taskTypeIds.map(taskTypeId => [taskTypeId, 0]));
+  const workedDates = new Set<string>();
   for (const assignment of assignments) {
     if (assignment.employee_id !== employeeId || !dateKeys.has(assignment.date)) continue;
 
@@ -36,12 +37,16 @@ export function calculateTaskFrequencyTotals(
     const leaveDuration = durationByDate.get(assignment.date);
     if (leaveDuration === 'Full') continue;
     counts.set(assignment.task_type_id, currentCount + (leaveDuration === 'Half' ? HALF_DAY_UNITS : 1));
+    workedDates.add(assignment.date);
   }
 
   const leaveCount = employeeLeaves
     .filter(entry => entry.leave_type === 'Leave')
     .reduce((total, entry) => total + leaveDurationUnits(entry), 0);
-  const workingDays = [...counts.values()].reduce((total, count) => total + count, 0);
+  // Working Day counts every day the employee came to work as one full day.
+  // A half-day leave still counts as a working day; only full-day leave or
+  // full-day training removes the day from this total.
+  const workingDays = workedDates.size;
 
   return { counts, leaveCount, workingDays };
 }

@@ -56,7 +56,7 @@ export default function TaskFrequencyPanel({ employees, taskTypes, assignments, 
         <div>
           <p className="text-sm uppercase tracking-[0.18em] font-bold text-[#e56f61]">Reporting</p>
           <h3 className="mt-1 text-2xl sm:text-[30px] leading-tight tracking-[-0.03em] font-semibold text-[#20252b]">Task frequency</h3>
-          <p className="mt-2 text-sm text-[#596770]">Half-day leave counts as 0.5 in Leave, task frequency, and Working Day.</p>
+          <p className="mt-2 text-sm text-[#596770]">Half-day leave counts as 0.5 in Leave Count and task frequency. Working Day counts each day worked as 1, even when only half the day was worked.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex rounded-lg border border-[#e4ded5] bg-[#f8f5f0] p-0.5">
