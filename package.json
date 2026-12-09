@@ -8,6 +8,7 @@
     "build": "vite build",
     "lint": "eslint .",
     "test:scheduler": "tsx tests/scheduler.test.ts",
+    "test:frequency": "tsx tests/taskFrequency.test.ts",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.app.json"
   },
