@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Check, Eye, EyeOff, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { PLANNER_START_DATE } from '@/config/planner';
 import { supabase } from '@/lib/supabase';
 import type { TaskType } from '@/types';
 
@@ -77,7 +78,7 @@ export default function TaskTypesPanel({ taskTypes, onRefetch }: Props) {
     setErr('');
     try {
       const [assignmentRes, callPlanRes] = await Promise.all([
-        supabase.from('daily_assignments').select('id', { count: 'exact', head: true }).eq('task_type_id', task.id),
+        supabase.from('daily_assignments').select('id', { count: 'exact', head: true }).eq('task_type_id', task.id).gte('date', PLANNER_START_DATE),
         supabase.from('daily_call_plans').select('id', { count: 'exact', head: true }).eq('task_type_id', task.id),
       ]);
       if (assignmentRes.error || callPlanRes.error) {
@@ -87,8 +88,11 @@ export default function TaskTypesPanel({ taskTypes, onRefetch }: Props) {
 
       const assignmentCount = assignmentRes.count ?? 0;
       const callPlanCount = callPlanRes.count ?? 0;
+      if (assignmentCount > 0) {
+        setErr(`Cannot delete “${task.name}” because it is used by ${assignmentCount} saved assignment${assignmentCount === 1 ? '' : 's'} dated on or after ${PLANNER_START_DATE}. Use Hide instead to preserve these assignments and remove it from future planning.`);
+        return;
+      }
       const details = [
-        assignmentCount > 0 ? `${assignmentCount} saved assignment${assignmentCount === 1 ? '' : 's'}` : '',
         callPlanCount > 0 ? `${callPlanCount} call plan${callPlanCount === 1 ? '' : 's'}` : '',
       ].filter(Boolean).join(' and ');
       const linkedRecordsWarning = details
