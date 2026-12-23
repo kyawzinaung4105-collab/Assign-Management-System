@@ -160,7 +160,6 @@ export default function TaskFrequencyPanel({ employees, taskTypes, assignments, 
             </div>
             {scrollMetrics.max > 0 && (
               <div className="mt-3 hidden items-center gap-3 rounded-lg border border-[#e5ded4] bg-white px-3 py-2 md:flex">
-                <span className="shrink-0 text-xs font-semibold text-[#596770]">Slide to see every task column</span>
                 <input type="range" min={0} max={scrollMetrics.max} step={1} value={Math.min(scrollMetrics.position, scrollMetrics.max)}
                   onChange={event => handleSliderChange(Number(event.target.value))} aria-label="Slide horizontally to view all task frequency columns"
                   className="h-2 w-full cursor-pointer accent-[#355c66]" />
