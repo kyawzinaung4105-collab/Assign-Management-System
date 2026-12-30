@@ -12,15 +12,24 @@ import TaskFrequencyPanel from '@/components/TaskFrequencyPanel';
 import type { TabKey } from '@/types';
 import { PLANNER_START_DATE } from '@/config/planner';
 
-const NAV_ITEMS: { key: TabKey; label: string; caption: string; icon: LucideIcon }[] = [
-  { key: 'schedule', label: 'Assignment plan', caption: 'Planning desk', icon: LayoutGrid },
-  { key: 'employees', label: 'Staff roster', caption: 'People & coverage', icon: Users },
-  { key: 'tasks', label: 'Rules & calls', caption: 'Work types', icon: Tag },
-  { key: 'leave', label: 'Leave & training', caption: 'Availability', icon: Calendar },
-  { key: 'holidays', label: 'Holidays', caption: 'Calendar exceptions', icon: CalendarX },
-  { key: 'reports', label: 'Reports', caption: 'Saved assignments', icon: FileBarChart2 },
-  { key: 'frequency', label: 'Task frequency', caption: 'Weekly & monthly matrix', icon: FileBarChart2 },
+const NAV_GROUPS: { label: string; items: { key: TabKey; label: string; caption: string; icon: LucideIcon }[] }[] = [
+  { label: 'Daily operations', items: [
+    { key: 'schedule', label: 'Assignment plan', caption: 'Planning desk', icon: LayoutGrid },
+    { key: 'employees', label: 'Staff roster', caption: 'People & coverage', icon: Users },
+  ] },
+  { label: 'Availability', items: [
+    { key: 'leave', label: 'Leave & training', caption: 'Staff availability', icon: Calendar },
+    { key: 'holidays', label: 'Holidays', caption: 'Calendar exceptions', icon: CalendarX },
+  ] },
+  { label: 'Planning setup', items: [
+    { key: 'tasks', label: 'Rules & calls', caption: 'Work types', icon: Tag },
+    { key: 'frequency', label: 'Task frequency', caption: 'Weekly & monthly matrix', icon: FileBarChart2 },
+  ] },
+  { label: 'Insights', items: [
+    { key: 'reports', label: 'Reports', caption: 'Saved assignments', icon: FileBarChart2 },
+  ] },
 ];
+const NAV_ITEMS = NAV_GROUPS.flatMap(group => group.items);
 
 export default function App() {
   const [tab, setTab] = useState<TabKey>('schedule');
@@ -72,28 +81,38 @@ export default function App() {
         <aside className="hidden lg:flex w-[218px] bg-[#1a2533] text-white flex-col flex-shrink-0">
           <div className="p-5 pb-4 border-b border-white/10">
             <div className="flex items-center gap-2 text-sm uppercase tracking-[0.18em] text-[#93a0b4] font-semibold">
-              <PanelLeft size={12} /> Operations
+              <PanelLeft size={12} /> Workspace
             </div>
-            <p className="mt-2 text-sm text-white/60">Daily workload control</p>
+            <p className="mt-2 text-sm text-white/60">Staff planning & coverage</p>
           </div>
-          <nav className="p-3 space-y-1">
-            {NAV_ITEMS.map(item => {
-              const Icon = item.icon;
-              const selected = item.key === tab;
-              return (
-                <button key={item.key} onClick={() => setTab(item.key)}
-                  className={`w-full flex items-center gap-3 px-3 py-3 rounded-lg text-left transition-all ${selected ? 'bg-[#2c3a4e] text-white shadow-inner' : 'text-[#9eabba] hover:bg-white/5 hover:text-white'}`}>
-                  <span className={`w-7 h-7 rounded-md flex items-center justify-center ${selected ? 'bg-[#42536c] text-[#f57e70]' : 'bg-white/5 text-[#9eabba]'}`}><Icon size={14} /></span>
-                  <span className="min-w-0"><span className="block text-sm font-semibold truncate">{item.label}</span><span className="block text-sm text-white/65 mt-0.5 truncate">{item.caption}</span></span>
-                </button>
-              );
-            })}
+          <nav className="px-3 py-2 space-y-3">
+            {NAV_GROUPS.map(group => (
+              <div key={group.label}>
+                <p className="px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-[0.16em] text-[#718096]">{group.label}</p>
+                <div className="space-y-1">
+                  {group.items.map(item => {
+                    const Icon = item.icon;
+                    const selected = item.key === tab;
+                    return (
+                      <button key={item.key} onClick={() => setTab(item.key)} aria-current={selected ? 'page' : undefined}
+                        className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-left transition-all ${selected ? 'bg-[#2c3a4e] text-white shadow-inner' : 'text-[#9eabba] hover:bg-white/5 hover:text-white'}`}>
+                        <span className={`w-7 h-7 shrink-0 rounded-md flex items-center justify-center ${selected ? 'bg-[#42536c] text-[#f57e70]' : 'bg-white/5 text-[#9eabba]'}`}><Icon size={14} /></span>
+                        <span className="min-w-0"><span className="block text-sm font-semibold truncate">{item.label}</span><span className="block text-xs text-white/55 mt-0.5 truncate">{item.caption}</span></span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
           </nav>
         </aside>
 
         <main className="flex-1 min-w-0 overflow-x-hidden">
-          <div className="lg:hidden flex gap-1 overflow-x-auto bg-[#1a2533] px-2 py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            {NAV_ITEMS.map(item => { const Icon = item.icon; return <button key={item.key} onClick={() => setTab(item.key)} className={`flex shrink-0 items-center gap-2 whitespace-nowrap px-3 py-2 rounded-md text-sm font-medium ${tab === item.key ? 'bg-[#42536c] text-white' : 'text-[#a9b3c1]'}`}><Icon size={13} />{item.label}</button>; })}
+          <div className="lg:hidden bg-[#1a2533] px-3 py-2">
+            <label htmlFor="mobile-navigation" className="sr-only">Choose a section</label>
+            <select id="mobile-navigation" value={tab} onChange={event => setTab(event.target.value as TabKey)} className="w-full rounded-lg border border-white/10 bg-[#253246] px-3 py-2.5 text-sm font-medium text-white outline-none focus:ring-2 focus:ring-[#617cbd]">
+              {NAV_GROUPS.map(group => <optgroup key={group.label} label={group.label}>{group.items.map(item => <option key={item.key} value={item.key}>{item.label}</option>)}</optgroup>)}
+            </select>
           </div>
           <div className="px-3 py-4 sm:px-6 sm:py-5 lg:px-8 lg:py-7 max-w-[1500px] mx-auto">
             <div className="flex flex-wrap items-end justify-between gap-3 mb-5">
