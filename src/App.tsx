@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Users, Tag, CalendarX, Calendar, LayoutGrid, PanelLeft, FileBarChart2, type LucideIcon } from 'lucide-react';
+import { Users, Tag, CalendarX, Calendar, LayoutGrid, PanelLeft, FileBarChart2, ChevronDown, type LucideIcon } from 'lucide-react';
 import { isSupabaseConfigured } from '@/lib/supabase';
 import { useScheduleData } from '@/hooks/useScheduleData';
 import ScheduleGrid from '@/components/ScheduleGrid';
@@ -33,6 +33,7 @@ const NAV_ITEMS = NAV_GROUPS.flatMap(group => group.items);
 
 export default function App() {
   const [tab, setTab] = useState<TabKey>('schedule');
+  const [openNavGroup, setOpenNavGroup] = useState<string | null>(null);
   const rangeStart = new Date(`${PLANNER_START_DATE}T00:00:00`);
 
   const { employees, taskTypes, leaveEntries, holidays, workingWeekendDays, assignments, callPlans, loading, error, refetch } =
@@ -88,20 +89,24 @@ export default function App() {
           <nav className="px-3 py-2 space-y-3">
             {NAV_GROUPS.map(group => (
               <div key={group.label}>
-                <p className="px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-[0.16em] text-[#718096]">{group.label}</p>
-                <div className="space-y-1">
+                <button type="button" onClick={() => setOpenNavGroup(openNavGroup === group.label ? null : group.label)} aria-expanded={openNavGroup === group.label}
+                  className="w-full flex items-center justify-between px-3 py-2 rounded-md text-left text-[10px] font-bold uppercase tracking-[0.16em] text-[#93a0b4] hover:bg-white/5 hover:text-white transition-colors">
+                  <span>{group.label}</span>
+                  <ChevronDown size={14} className={`transition-transform ${openNavGroup === group.label ? 'rotate-180' : ''}`} />
+                </button>
+                {openNavGroup === group.label && <div className="space-y-1 pb-1">
                   {group.items.map(item => {
                     const Icon = item.icon;
                     const selected = item.key === tab;
                     return (
-                      <button key={item.key} onClick={() => setTab(item.key)} aria-current={selected ? 'page' : undefined}
+                      <button key={item.key} onClick={() => { setTab(item.key); setOpenNavGroup(group.label); }} aria-current={selected ? 'page' : undefined}
                         className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-left transition-all ${selected ? 'bg-[#2c3a4e] text-white shadow-inner' : 'text-[#9eabba] hover:bg-white/5 hover:text-white'}`}>
                         <span className={`w-7 h-7 shrink-0 rounded-md flex items-center justify-center ${selected ? 'bg-[#42536c] text-[#f57e70]' : 'bg-white/5 text-[#9eabba]'}`}><Icon size={14} /></span>
                         <span className="min-w-0"><span className="block text-sm font-semibold truncate">{item.label}</span><span className="block text-xs text-white/55 mt-0.5 truncate">{item.caption}</span></span>
                       </button>
                     );
                   })}
-                </div>
+                </div>}
               </div>
             ))}
           </nav>
