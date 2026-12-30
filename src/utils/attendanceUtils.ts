@@ -3,6 +3,7 @@ import { leaveDurationUnits } from './leaveUtils';
 
 export interface AttendanceRow {
   employee: Employee;
+  leaveByCategory: Record<string, number>;
   annualLeave: number;
   casualLeave: number;
   approvedMedicalLeave: number;
@@ -13,6 +14,20 @@ export interface AttendanceRow {
   totalDays: number;
   presentDays: number;
   attendancePercent: number;
+}
+
+export const STANDARD_ATTENDANCE_CATEGORIES = [
+  'Annual Leave', 'Casual Leave', 'Medical Leave (Approval)', 'Medical Leave', 'Exam Leave', 'Unpaid Leave',
+] as const;
+
+export function getAttendanceCategories(entries: LeaveEntry[]): string[] {
+  const categories = new Set<string>(STANDARD_ATTENDANCE_CATEGORIES);
+  for (const entry of entries) {
+    if (entry.leave_type === 'Leave' && entry.leave_category?.trim()) categories.add(entry.leave_category.trim());
+  }
+  return [...STANDARD_ATTENDANCE_CATEGORIES, ...[...categories]
+    .filter(category => !STANDARD_ATTENDANCE_CATEGORIES.includes(category as typeof STANDARD_ATTENDANCE_CATEGORIES[number]))
+    .sort((a, b) => a.localeCompare(b))];
 }
 
 export function daysInEmploymentMonth(employee: Employee, year: number, monthIndex: number): number {
@@ -41,9 +56,11 @@ export function buildAttendanceRows(employees: Employee[], entries: LeaveEntry[]
   return employees
     .map(employee => {
       const totals = { annualLeave: 0, casualLeave: 0, approvedMedicalLeave: 0, medicalLeave: 0, examLeave: 0, unpaidLeave: 0, totalLeave: 0 };
+      const leaveByCategory: Record<string, number> = {};
       for (const entry of entriesByEmployee.get(employee.id) ?? []) {
         const units = leaveDurationUnits(entry);
         totals.totalLeave += units;
+        leaveByCategory[entry.leave_category!] = (leaveByCategory[entry.leave_category!] ?? 0) + units;
         switch (entry.leave_category) {
           case 'Annual Leave': totals.annualLeave += units; break;
           case 'Casual Leave': totals.casualLeave += units; break;
@@ -60,6 +77,7 @@ export function buildAttendanceRows(employees: Employee[], entries: LeaveEntry[]
       const presentDays = Math.max(0, attendanceDays - countedAbsent);
       return {
         employee,
+        leaveByCategory,
         ...totals,
         totalDays,
         presentDays,

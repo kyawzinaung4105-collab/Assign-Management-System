@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { buildAttendanceRows, daysInEmploymentMonth } from '../src/utils/attendanceUtils.ts';
+import { buildAttendanceRows, daysInEmploymentMonth, getAttendanceCategories } from '../src/utils/attendanceUtils.ts';
 import type { Employee, LeaveEntry } from '../src/types/index.ts';
 
 const staff: Employee = {
@@ -27,6 +27,7 @@ assert.equal(row.totalLeave, 3.5);
 assert.equal(row.totalDays, 31);
 assert.equal(row.presentDays, 27.5);
 assert.equal(row.attendancePercent, 95, 'AL and Approved ML are excluded from denominator; other leaves reduce attendance');
+assert.ok(getAttendanceCategories([leave('2027-01-08', 'Birthday Leave')]).includes('Birthday Leave'), 'Saved custom leave categories should automatically appear as attendance columns');
 assert.equal(daysInEmploymentMonth({ ...staff, join_date: '2027-01-10', leave_date: '2027-01-20' }, 2027, 0), 11);
 assert.equal(buildAttendanceRows([{ ...staff, join_date: '2027-02-01' }], [], 2027, 0).length, 0);
 

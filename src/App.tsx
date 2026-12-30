@@ -21,6 +21,7 @@ const NAV_GROUPS: { label: string; items: { key: TabKey; label: string; caption:
   { label: 'Availability', items: [
     { key: 'leave', label: 'Leave & training', caption: 'Staff availability', icon: Calendar },
     { key: 'holidays', label: 'Holidays', caption: 'Calendar exceptions', icon: CalendarX },
+    { key: 'attendance', label: 'Attendance', caption: 'Monthly leave & attendance', icon: UserCheck },
   ] },
   { label: 'Planning setup', items: [
     { key: 'tasks', label: 'Rules & calls', caption: 'Work types', icon: Tag },
@@ -28,7 +29,6 @@ const NAV_GROUPS: { label: string; items: { key: TabKey; label: string; caption:
   ] },
   { label: 'Insights', items: [
     { key: 'reports', label: 'Reports', caption: 'Saved assignments', icon: FileBarChart2 },
-    { key: 'attendance', label: 'Attendance', caption: 'Monthly leave & attendance', icon: UserCheck },
   ] },
 ];
 const NAV_ITEMS = NAV_GROUPS.flatMap(group => group.items);
