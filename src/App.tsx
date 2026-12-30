@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Users, Tag, CalendarX, Calendar, LayoutGrid, PanelLeft, FileBarChart2, ChevronDown, type LucideIcon } from 'lucide-react';
+import { Users, Tag, CalendarX, Calendar, LayoutGrid, PanelLeft, FileBarChart2, ChevronDown, UserCheck, type LucideIcon } from 'lucide-react';
 import { isSupabaseConfigured } from '@/lib/supabase';
 import { useScheduleData } from '@/hooks/useScheduleData';
 import ScheduleGrid from '@/components/ScheduleGrid';
@@ -9,6 +9,7 @@ import HolidaysPanel from '@/components/HolidaysPanel';
 import LeavePanel from '@/components/LeavePanel';
 import ReportPanel from '@/components/ReportPanel';
 import TaskFrequencyPanel from '@/components/TaskFrequencyPanel';
+import AttendancePanel from '@/components/AttendancePanel';
 import type { TabKey } from '@/types';
 import { PLANNER_START_DATE } from '@/config/planner';
 
@@ -27,6 +28,7 @@ const NAV_GROUPS: { label: string; items: { key: TabKey; label: string; caption:
   ] },
   { label: 'Insights', items: [
     { key: 'reports', label: 'Reports', caption: 'Saved assignments', icon: FileBarChart2 },
+    { key: 'attendance', label: 'Attendance', caption: 'Monthly leave & attendance', icon: UserCheck },
   ] },
 ];
 const NAV_ITEMS = NAV_GROUPS.flatMap(group => group.items);
@@ -135,6 +137,7 @@ export default function App() {
             {tab === 'holidays' && <div className="overflow-y-auto"><HolidaysPanel holidays={holidays} workingWeekendDays={workingWeekendDays} onRefetch={refetch} /></div>}
             {tab === 'reports' && <div className="overflow-y-auto"><ReportPanel employees={employees} taskTypes={taskTypes} /></div>}
             {tab === 'frequency' && <TaskFrequencyPanel employees={employees} taskTypes={taskTypes} assignments={assignments} leaveEntries={leaveEntries} />}
+            {tab === 'attendance' && <AttendancePanel employees={employees} leaveEntries={leaveEntries} />}
           </div>
         </main>
       </div>

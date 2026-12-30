@@ -3,7 +3,7 @@ import { Calendar, Save, X } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import type { Employee, LeaveEntry } from '@/types';
 
-const STANDARD_LEAVE_CATEGORIES = ['Casual Leave', 'Annual Leave', 'Medical Leave', 'Exam Leave', 'Unpaid Leave'] as const;
+const STANDARD_LEAVE_CATEGORIES = ['Casual Leave', 'Annual Leave', 'Medical Leave (Approval)', 'Medical Leave', 'Exam Leave', 'Unpaid Leave'] as const;
 
 interface Props {
   employees: Employee[];
