@@ -33,7 +33,7 @@ export function useAppAccess(enabled = true) {
       setRole('viewer');
       if (!enabled) return;
       const email = session?.user.email?.trim().toLowerCase() ?? '';
-      if (!email) return;
+      if (!email || !session?.user.email_confirmed_at) return;
       if (email === APP_ADMIN_EMAIL) { setRole('admin'); return; }
       const { data, error } = await supabase.from('app_editors').select('email').eq('email', email).maybeSingle();
       if (mounted) setRole(!error && data ? 'editor' : 'viewer');

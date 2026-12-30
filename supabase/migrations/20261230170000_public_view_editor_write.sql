@@ -15,9 +15,15 @@ CREATE OR REPLACE FUNCTION public.is_app_admin()
 RETURNS boolean
 LANGUAGE sql
 STABLE
+SECURITY DEFINER
 SET search_path = ''
 AS $$
-  SELECT lower(coalesce(auth.jwt() ->> 'email', '')) = 'kyawzinaung4105@gmail.com';
+  SELECT EXISTS (
+    SELECT 1 FROM auth.users u
+    WHERE u.id = auth.uid()
+      AND u.email_confirmed_at IS NOT NULL
+      AND lower(u.email) = 'kyawzinaung4105@gmail.com'
+  );
 $$;
 
 CREATE OR REPLACE FUNCTION public.can_edit_app()
@@ -27,10 +33,17 @@ STABLE
 SECURITY DEFINER
 SET search_path = ''
 AS $$
-  SELECT public.is_app_admin()
-    OR EXISTS (
-      SELECT 1 FROM public.app_editors e
-      WHERE lower(e.email) = lower(coalesce(auth.jwt() ->> 'email', ''))
+  SELECT EXISTS (
+    SELECT 1 FROM auth.users u
+    WHERE u.id = auth.uid()
+      AND u.email_confirmed_at IS NOT NULL
+      AND (
+        lower(u.email) = 'kyawzinaung4105@gmail.com'
+        OR EXISTS (
+          SELECT 1 FROM public.app_editors e
+          WHERE lower(e.email) = lower(u.email)
+        )
+      )
     );
 $$;
 
