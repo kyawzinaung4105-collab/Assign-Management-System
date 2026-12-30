@@ -3,7 +3,7 @@ import { Check, Download, Pencil, Plus, Trash2, Upload, X } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import type { Employee } from '@/types';
 
-interface Props { employees: Employee[]; onRefetch: () => void }
+interface Props { employees: Employee[]; onRefetch: () => void; canEdit: boolean }
 
 const EXIT_REASONS = ['Resign', 'Absconded', 'Urgent Resign'] as const;
 type ExitReason = typeof EXIT_REASONS[number];
@@ -56,7 +56,7 @@ function csvCell(value: string): string {
   return `"${value.replace(/"/g, '""')}"`;
 }
 
-export default function EmployeesPanel({ employees, onRefetch }: Props) {
+export default function EmployeesPanel({ employees, onRefetch, canEdit }: Props) {
   const [name, setName] = useState('');
   const [code, setCode] = useState('');
   const [joinDate, setJoinDate] = useState('');
@@ -75,6 +75,16 @@ export default function EmployeesPanel({ employees, onRefetch }: Props) {
   const inactiveCount = employees.length - activeCount;
   const filteredEmployees = employees.filter(employee =>
     statusFilter === 'all' || employee.is_active === (statusFilter === 'active'),
+  );
+
+  if (!canEdit) return (
+    <div className="mx-auto max-w-5xl space-y-5 p-3 sm:p-6">
+      <div><h2 className="mb-1 text-lg font-bold text-slate-800">Staff Members</h2></div>
+      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+        <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 px-5 py-3"><h3 className="mr-2 text-sm font-semibold text-slate-700">Staff roster</h3><button type="button" onClick={() => setStatusFilter('all')} className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold">All {employees.length}</button><button type="button" onClick={() => setStatusFilter('active')} className="rounded-full bg-green-50 px-2.5 py-1 text-xs font-semibold text-green-700">Active {activeCount}</button><button type="button" onClick={() => setStatusFilter('inactive')} className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">Inactive {inactiveCount}</button></div>
+        {filteredEmployees.length === 0 ? <p className="py-8 text-center text-sm text-slate-400">No staff members.</p> : <div className="overflow-x-auto"><table className="w-full min-w-[760px] text-left text-sm"><thead><tr className="border-b border-slate-100 bg-slate-50/70 text-xs uppercase tracking-wider text-slate-500"><th className="px-5 py-3">Staff Name</th><th className="px-3 py-3">Staff ID</th><th className="px-3 py-3">Join Date</th><th className="px-3 py-3">Leave Date</th><th className="px-3 py-3">Status</th><th className="px-3 py-3">Reason</th></tr></thead><tbody className="divide-y divide-slate-50">{filteredEmployees.map(employee => <tr key={employee.id}><td className="px-5 py-3 font-medium text-slate-800">{employee.name}</td><td className="px-3 py-3 text-slate-600">{employee.employee_code || '—'}</td><td className="px-3 py-3 text-slate-600">{formatDate(employee.join_date) || '—'}</td><td className="px-3 py-3 text-slate-600">{formatDate(employee.leave_date) || '—'}</td><td className="px-3 py-3">{employee.is_active ? 'Active' : 'Inactive'}</td><td className="px-3 py-3 text-slate-600">{employee.exit_reason || '—'}</td></tr>)}</tbody></table></div>}
+      </div>
+    </div>
   );
 
   const handleAdd = async () => {

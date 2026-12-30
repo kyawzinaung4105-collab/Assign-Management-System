@@ -10,6 +10,9 @@ import LeavePanel from '@/components/LeavePanel';
 import ReportPanel from '@/components/ReportPanel';
 import TaskFrequencyPanel from '@/components/TaskFrequencyPanel';
 import AttendancePanel from '@/components/AttendancePanel';
+import AuthDialog from '@/components/AuthDialog';
+import EditorManager from '@/components/EditorManager';
+import { useAppAccess } from '@/hooks/useAppAccess';
 import type { TabKey } from '@/types';
 import { PLANNER_START_DATE } from '@/config/planner';
 
@@ -36,6 +39,9 @@ const NAV_ITEMS = NAV_GROUPS.flatMap(group => group.items);
 export default function App() {
   const [tab, setTab] = useState<TabKey>('schedule');
   const [openNavGroup, setOpenNavGroup] = useState<string | null>(null);
+  const [showAuthDialog, setShowAuthDialog] = useState(false);
+  const [showEditorManager, setShowEditorManager] = useState(false);
+  const { email, role, canEdit, authLoading, signOut } = useAppAccess(isSupabaseConfigured);
   const rangeStart = new Date(`${PLANNER_START_DATE}T00:00:00`);
 
   const { employees, taskTypes, leaveEntries, holidays, workingWeekendDays, assignments, callPlans, loading, error, refetch } =
@@ -77,6 +83,10 @@ export default function App() {
           <div className="min-w-0">
             <h1 className="font-bold text-sm sm:text-base tracking-tight truncate">Staff Assignment Planner</h1>
           </div>
+        </div>
+        <div className="ml-3 flex shrink-0 items-center gap-2">
+          {role === 'admin' && <button onClick={() => setShowEditorManager(true)} className="inline-flex rounded-lg border border-white/15 px-2.5 py-2 text-xs font-semibold text-white/90 hover:bg-white/10">Manage editors</button>}
+          {canEdit ? <><span className="hidden max-w-48 truncate text-xs text-white/65 md:inline">{email}</span><button onClick={() => void signOut()} className="rounded-lg bg-white/10 px-3 py-2 text-xs font-semibold text-white hover:bg-white/15">Sign out</button></> : email ? <><span className="hidden max-w-48 truncate text-xs text-white/65 md:inline">View only · {email}</span><button onClick={() => void signOut()} className="rounded-lg bg-white/10 px-3 py-2 text-xs font-semibold text-white hover:bg-white/15">Sign out</button></> : <button onClick={() => setShowAuthDialog(true)} disabled={authLoading} className="rounded-lg bg-[#42536c] px-3 py-2 text-xs font-semibold text-white hover:bg-[#516681] disabled:opacity-50">{authLoading ? 'Loading…' : 'Editor sign in'}</button>}
         </div>
       </header>
 
@@ -130,17 +140,19 @@ export default function App() {
 
             {error && <div className="mb-4 p-3 bg-[#fff0ed] border border-[#f6c7bd] rounded-lg text-sm text-[#a7463b]">We could not load the latest planning data. {error}</div>}
 
-            {tab === 'schedule' && <ScheduleGrid employees={employees} taskTypes={taskTypes} leaveEntries={leaveEntries} holidays={holidays} workingWeekendDays={workingWeekendDays} assignments={assignments} callPlans={callPlans} loading={loading} onRefetch={refetch} />}
-            {tab === 'leave' && <div className="overflow-y-auto"><LeavePanel employees={employees} leaveEntries={leaveEntries} holidays={holidays} workingWeekendDays={workingWeekendDays} onRefetch={refetch} /></div>}
-            {tab === 'employees' && <div className="overflow-y-auto"><EmployeesPanel employees={employees} onRefetch={refetch} /></div>}
-            {tab === 'tasks' && <div className="overflow-y-auto"><TaskTypesPanel taskTypes={taskTypes} onRefetch={refetch} /></div>}
-            {tab === 'holidays' && <div className="overflow-y-auto"><HolidaysPanel holidays={holidays} workingWeekendDays={workingWeekendDays} onRefetch={refetch} /></div>}
+            {tab === 'schedule' && <ScheduleGrid employees={employees} taskTypes={taskTypes} leaveEntries={leaveEntries} holidays={holidays} workingWeekendDays={workingWeekendDays} assignments={assignments} callPlans={callPlans} loading={loading} onRefetch={refetch} canEdit={canEdit} />}
+            {tab === 'leave' && <div className="overflow-y-auto"><LeavePanel employees={employees} leaveEntries={leaveEntries} holidays={holidays} workingWeekendDays={workingWeekendDays} onRefetch={refetch} canEdit={canEdit} /></div>}
+            {tab === 'employees' && <div className="overflow-y-auto"><EmployeesPanel employees={employees} onRefetch={refetch} canEdit={canEdit} /></div>}
+            {tab === 'tasks' && <div className="overflow-y-auto"><TaskTypesPanel taskTypes={taskTypes} onRefetch={refetch} canEdit={canEdit} /></div>}
+            {tab === 'holidays' && <div className="overflow-y-auto"><HolidaysPanel holidays={holidays} workingWeekendDays={workingWeekendDays} onRefetch={refetch} canEdit={canEdit} /></div>}
             {tab === 'reports' && <div className="overflow-y-auto"><ReportPanel employees={employees} taskTypes={taskTypes} /></div>}
             {tab === 'frequency' && <TaskFrequencyPanel employees={employees} taskTypes={taskTypes} assignments={assignments} leaveEntries={leaveEntries} />}
             {tab === 'attendance' && <AttendancePanel employees={employees} leaveEntries={leaveEntries} />}
           </div>
         </main>
       </div>
+      {showAuthDialog && <AuthDialog onClose={() => setShowAuthDialog(false)} />}
+      {showEditorManager && role === 'admin' && <EditorManager onClose={() => setShowEditorManager(false)} />}
     </div>
   );
 }

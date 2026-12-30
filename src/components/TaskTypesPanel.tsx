@@ -4,12 +4,12 @@ import { PLANNER_START_DATE } from '@/config/planner';
 import { supabase } from '@/lib/supabase';
 import type { TaskType } from '@/types';
 
-interface Props { taskTypes: TaskType[]; onRefetch: () => void }
+interface Props { taskTypes: TaskType[]; onRefetch: () => void; canEdit: boolean }
 
 const PRESET_COLORS = ['#3B82F6', '#F97316', '#22C55E', '#A855F7', '#EF4444', '#06B6D4', '#F59E0B', '#EC4899'];
 const COLOR_BUTTON_CLASS = 'h-7 w-7 rounded-full border-2 transition-all';
 
-export default function TaskTypesPanel({ taskTypes, onRefetch }: Props) {
+export default function TaskTypesPanel({ taskTypes, onRefetch, canEdit }: Props) {
   const [name, setName] = useState('');
   const [color, setColor] = useState('#3B82F6');
   const [saving, setSaving] = useState(false);
@@ -23,6 +23,16 @@ export default function TaskTypesPanel({ taskTypes, onRefetch }: Props) {
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
   const filteredTaskTypes = taskTypes.filter(task =>
     statusFilter === 'all' || task.is_active === (statusFilter === 'active'),
+  );
+
+  if (!canEdit) return (
+    <div className="mx-auto max-w-2xl space-y-5 p-3 sm:p-6">
+      <div><h2 className="mb-1 text-lg font-bold text-slate-800">Task Types</h2></div>
+      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-3"><h3 className="text-sm font-semibold text-slate-700">All Task Types</h3><div className="flex gap-2 text-sm font-semibold"><button type="button" onClick={() => setStatusFilter('all')} className="rounded-full bg-slate-100 px-2.5 py-1">All {taskTypes.length}</button><button type="button" onClick={() => setStatusFilter('active')} className="rounded-full bg-green-50 px-2.5 py-1 text-green-700">Active {activeTaskCount}</button><button type="button" onClick={() => setStatusFilter('inactive')} className="rounded-full bg-slate-100 px-2.5 py-1 text-slate-600">Inactive {inactiveTaskCount}</button></div></div>
+        {filteredTaskTypes.length === 0 ? <p className="py-8 text-center text-sm text-slate-400">No task types.</p> : <ul className="divide-y divide-slate-50">{filteredTaskTypes.map(task => <li key={task.id} className="flex items-center gap-3 px-5 py-3"><span className="h-4 w-4 shrink-0 rounded" style={{ background: task.color, opacity: task.is_active ? 1 : 0.3 }} /><span className={`text-sm font-medium ${task.is_active ? 'text-slate-800' : 'text-slate-400'}`}>{task.name}</span>{!task.is_active && <span className="ml-auto text-xs text-slate-400">Hidden</span>}</li>)}</ul>}
+      </div>
+    </div>
   );
 
   const handleAdd = async () => {

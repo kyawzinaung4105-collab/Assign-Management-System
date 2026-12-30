@@ -25,6 +25,7 @@ interface Props {
   holidays: PublicHoliday[];
   workingWeekendDays: WorkingWeekendDay[];
   onRefetch: () => void;
+  canEdit: boolean;
 }
 
 function parseDate(value: string): Date {
@@ -56,7 +57,7 @@ function formatDate(date: string): string {
   return parseDate(date).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
 }
 
-export default function LeavePanel({ employees, leaveEntries, holidays, workingWeekendDays, onRefetch }: Props) {
+export default function LeavePanel({ employees, leaveEntries, holidays, workingWeekendDays, onRefetch, canEdit }: Props) {
   const [showAdd, setShowAdd] = useState(false);
   const [editing, setEditing] = useState<LeaveEntry | null>(null);
   const [filterEmp, setFilterEmp] = useState('');
@@ -133,6 +134,14 @@ export default function LeavePanel({ employees, leaveEntries, holidays, workingW
     anchor.click();
     URL.revokeObjectURL(url);
   };
+
+  if (!canEdit) return (
+    <div className="mx-auto max-w-4xl space-y-5 p-3 sm:p-6">
+      <div><h2 className="mb-1 text-lg font-bold text-slate-800">Leave & Training</h2></div>
+      <select value={filterEmp} onChange={event => setFilterEmp(event.target.value)} className="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm text-slate-700 sm:w-auto"><option value="">All staff</option>{employees.map(employee => <option key={employee.id} value={employee.id}>{employee.name}{employee.is_active ? '' : ' (Inactive)'}</option>)}</select>
+      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white"><div className="flex items-center justify-between border-b border-slate-100 px-5 py-3"><h3 className="text-sm font-semibold text-slate-700">Leave periods</h3><span className="text-sm text-slate-500">{groups.length} periods</span></div>{groups.length === 0 ? <div className="py-10 text-center text-sm text-slate-400">No leave or training records.</div> : <div className="overflow-x-auto"><table className="w-full min-w-[560px] text-sm"><thead><tr className="border-b border-slate-100 text-left text-slate-500"><th className="px-5 py-3 font-semibold">Staff</th><th className="px-3 py-3 font-semibold">Type</th><th className="px-3 py-3 font-semibold">Date range</th><th className="px-3 py-3 font-semibold">Days</th></tr></thead><tbody>{groups.map(group => <tr key={group.key} className="border-b border-slate-50 last:border-0"><td className="px-5 py-3 font-medium text-slate-800">{group.employeeName}</td><td className="px-3 py-3">{group.leaveType === 'Leave' ? group.leaveCategory ?? 'Leave' : 'Training'}</td><td className="px-3 py-3 text-slate-700">{formatDate(group.from)}{group.from !== group.to ? ` – ${formatDate(group.to)}` : ''}<span className="block text-xs text-slate-500">{group.duration === 'Half' ? `Half day · ${group.halfDay}` : 'Full day'}</span></td><td className="px-3 py-3 font-semibold">{formatLeaveUnits(sumLeaveUnits(group.entries))}</td></tr>)}</tbody></table></div>}</div>
+    </div>
+  );
 
   return (
     <div className="max-w-4xl mx-auto p-3 sm:p-6 space-y-5 sm:space-y-6">

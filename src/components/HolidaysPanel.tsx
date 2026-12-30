@@ -3,7 +3,7 @@ import { Plus, Trash2, CalendarX, BriefcaseBusiness } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import type { PublicHoliday, WorkingWeekendDay } from '@/types';
 
-interface Props { holidays: PublicHoliday[]; workingWeekendDays: WorkingWeekendDay[]; onRefetch: () => void }
+interface Props { holidays: PublicHoliday[]; workingWeekendDays: WorkingWeekendDay[]; onRefetch: () => void; canEdit: boolean }
 
 interface HolidayConflict {
   date: string;
@@ -12,7 +12,7 @@ interface HolidayConflict {
   planCount: number;
 }
 
-export default function HolidaysPanel({ holidays, workingWeekendDays, onRefetch }: Props) {
+export default function HolidaysPanel({ holidays, workingWeekendDays, onRefetch, canEdit }: Props) {
   const [holidayDate, setHolidayDate] = useState('');
   const [holidayName, setHolidayName] = useState('');
   const [workingDate, setWorkingDate] = useState('');
@@ -107,6 +107,10 @@ export default function HolidaysPanel({ holidays, workingWeekendDays, onRefetch 
 
   const sortedHolidays = [...holidays].sort((a, b) => a.date.localeCompare(b.date));
   const sortedWorkingWeekendDays = [...workingWeekendDays].sort((a, b) => a.date.localeCompare(b.date));
+
+  if (!canEdit) return (
+    <div className="mx-auto max-w-3xl space-y-5 p-3 sm:p-6"><div><h2 className="mb-1 text-lg font-bold text-slate-800">Calendar exceptions</h2></div><div className="grid gap-4 md:grid-cols-2"><section className="overflow-hidden rounded-xl border border-slate-200 bg-white"><div className="flex items-center justify-between border-b border-slate-100 px-5 py-3"><h3 className="text-sm font-semibold text-slate-700">Scheduled Holidays</h3><span className="text-sm text-slate-400">{holidays.length}</span></div>{sortedHolidays.length === 0 ? <p className="py-8 text-center text-sm text-slate-400">No holidays added yet.</p> : <ul className="divide-y divide-slate-50">{sortedHolidays.map(holiday => <li key={holiday.id} className="px-5 py-3"><span className="text-sm font-medium text-slate-800">{holiday.name}</span><p className="mt-0.5 text-sm text-slate-400">{formatDate(holiday.date)}</p></li>)}</ul>}</section><section className="overflow-hidden rounded-xl border border-emerald-200 bg-emerald-50/50"><div className="flex items-center justify-between border-b border-emerald-100 px-5 py-3"><h3 className="text-sm font-semibold text-emerald-900">Enabled Weekend days</h3><span className="text-sm text-emerald-600">{workingWeekendDays.length}</span></div>{sortedWorkingWeekendDays.length === 0 ? <p className="py-8 text-center text-sm text-emerald-700/60">All weekend days are currently closed.</p> : <ul className="divide-y divide-emerald-100">{sortedWorkingWeekendDays.map(day => <li key={day.id} className="px-5 py-3"><span className="text-sm font-medium text-emerald-900">{day.name}</span><p className="mt-0.5 text-sm text-emerald-700/70">{formatDate(day.date)}</p></li>)}</ul>}</section></div></div>
+  );
 
   return (
     <div className="max-w-3xl mx-auto p-3 sm:p-6 space-y-5 sm:space-y-6">
