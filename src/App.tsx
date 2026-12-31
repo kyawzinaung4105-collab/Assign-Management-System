@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Users, Tag, CalendarX, Calendar, LayoutGrid, PanelLeft, FileBarChart2, ChevronDown, UserCheck, LockKeyhole, type LucideIcon } from 'lucide-react';
+import { Users, Tag, CalendarX, Calendar, LayoutGrid, PanelLeft, FileBarChart2, UserCheck, LockKeyhole, type LucideIcon } from 'lucide-react';
 import { isSupabaseConfigured } from '@/lib/supabase';
 import { useScheduleData } from '@/hooks/useScheduleData';
 import ScheduleGrid from '@/components/ScheduleGrid';
@@ -38,7 +38,6 @@ const NAV_ITEMS = NAV_GROUPS.flatMap(group => group.items);
 
 export default function App() {
   const [tab, setTab] = useState<TabKey>('schedule');
-  const [openNavGroup, setOpenNavGroup] = useState<string | null>(null);
   const [showAuthDialog, setShowAuthDialog] = useState(false);
   const [showEditorManager, setShowEditorManager] = useState(false);
   const { email, role, canEdit, authLoading, signOut } = useAppAccess(isSupabaseConfigured);
@@ -91,36 +90,25 @@ export default function App() {
       </header>
 
       <div className="flex min-h-[calc(100vh-4rem)]">
-        <aside className="hidden lg:flex w-[218px] bg-[#1a2533] text-white flex-col flex-shrink-0">
+        <aside className="hidden lg:flex w-[218px] bg-[#1a2533] text-white flex-col flex-shrink-0 overflow-y-auto">
           <div className="p-5 pb-4 border-b border-white/10">
-            <div className="flex items-center gap-2 text-sm uppercase tracking-[0.18em] text-[#93a0b4] font-semibold">
+            <div className="flex items-center gap-2 text-sm uppercase tracking-[0.18em] text-white font-semibold">
               <PanelLeft size={12} /> Workspace
             </div>
-            <p className="mt-2 text-sm text-white/60">Staff planning & coverage</p>
+            <p className="mt-2 text-sm text-white/85">Staff planning & coverage</p>
           </div>
-          <nav className="px-3 py-2 space-y-3">
-            {NAV_GROUPS.map(group => (
-              <div key={group.label}>
-                <button type="button" onClick={() => setOpenNavGroup(openNavGroup === group.label ? null : group.label)} aria-expanded={openNavGroup === group.label}
-                  className="w-full flex items-center justify-between px-3 py-2 rounded-md text-left text-[10px] font-bold uppercase tracking-[0.16em] text-[#93a0b4] hover:bg-white/5 hover:text-white transition-colors">
-                  <span>{group.label}</span>
-                  <ChevronDown size={14} className={`transition-transform ${openNavGroup === group.label ? 'rotate-180' : ''}`} />
+          <nav className="px-3 py-3 space-y-1">
+            {NAV_ITEMS.map(item => {
+              const Icon = item.icon;
+              const selected = item.key === tab;
+              return (
+                <button key={item.key} onClick={() => setTab(item.key)} aria-current={selected ? 'page' : undefined}
+                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-left transition-all ${selected ? 'bg-[#2c3a4e] text-white shadow-inner' : 'text-white/90 hover:bg-white/10 hover:text-white'}`}>
+                  <span className={`w-8 h-8 shrink-0 rounded-md flex items-center justify-center ${selected ? 'bg-[#42536c] text-[#f57e70]' : 'bg-white/10 text-white'}`}><Icon size={15} /></span>
+                  <span className="min-w-0"><span className="block text-sm font-semibold truncate text-white">{item.label}</span><span className="block text-xs text-white/80 mt-0.5 truncate">{item.caption}</span></span>
                 </button>
-                {openNavGroup === group.label && <div className="space-y-1 pb-1">
-                  {group.items.map(item => {
-                    const Icon = item.icon;
-                    const selected = item.key === tab;
-                    return (
-                      <button key={item.key} onClick={() => { setTab(item.key); setOpenNavGroup(group.label); }} aria-current={selected ? 'page' : undefined}
-                        className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-left transition-all ${selected ? 'bg-[#2c3a4e] text-white shadow-inner' : 'text-[#9eabba] hover:bg-white/5 hover:text-white'}`}>
-                        <span className={`w-7 h-7 shrink-0 rounded-md flex items-center justify-center ${selected ? 'bg-[#42536c] text-[#f57e70]' : 'bg-white/5 text-[#9eabba]'}`}><Icon size={14} /></span>
-                        <span className="min-w-0"><span className="block text-sm font-semibold truncate">{item.label}</span><span className="block text-xs text-white/55 mt-0.5 truncate">{item.caption}</span></span>
-                      </button>
-                    );
-                  })}
-                </div>}
-              </div>
-            ))}
+              );
+            })}
           </nav>
         </aside>
 
