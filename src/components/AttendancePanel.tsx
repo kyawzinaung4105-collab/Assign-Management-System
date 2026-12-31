@@ -5,7 +5,7 @@ import { formatLeaveUnits } from '@/utils/leaveUtils';
 import { buildAttendanceRows, getAttendanceCategories } from '@/utils/attendanceUtils';
 import { PLANNER_START_DATE } from '@/config/planner';
 
-interface Props { employees: Employee[]; leaveEntries: LeaveEntry[] }
+interface Props { employees: Employee[]; leaveEntries: LeaveEntry[]; canEdit: boolean }
 
 function getInitialMonth(entries: LeaveEntry[]): string {
   const leaveDates = entries
@@ -33,7 +33,7 @@ function categoryLabel(category: string): string {
   return labels[category] ?? category;
 }
 
-export default function AttendancePanel({ employees, leaveEntries }: Props) {
+export default function AttendancePanel({ employees, leaveEntries, canEdit }: Props) {
   const [selectedMonth, setSelectedMonth] = useState(() => getInitialMonth(leaveEntries));
   const [monthManuallySelected, setMonthManuallySelected] = useState(false);
   const [selectedEmployee, setSelectedEmployee] = useState('');
@@ -49,6 +49,7 @@ export default function AttendancePanel({ employees, leaveEntries }: Props) {
     .filter(row => !selectedEmployee || row.employee.id === selectedEmployee), [employees, leaveEntries, year, monthIndex, selectedEmployee]);
 
   const handleExport = () => {
+    if (!canEdit) return;
     const headers = ['Name', 'Staff ID', ...categories.map(categoryLabel), 'Total Leave', 'Total Working Days', 'Present Days', 'Attendance %'];
     const lines = [headers, ...rows.map(row => [
       row.employee.name,
@@ -76,7 +77,7 @@ export default function AttendancePanel({ employees, leaveEntries }: Props) {
       <div className="flex flex-col gap-3 sm:flex-row">
         <label className="flex-1 text-xs font-semibold uppercase tracking-wide text-[#68737c]">Month<input type="month" min={PLANNER_START_DATE.slice(0, 7)} value={selectedMonth} onChange={event => { setSelectedMonth(event.target.value); setMonthManuallySelected(true); }} className="mt-1.5 block w-full rounded-lg border border-[#dedbd5] bg-white px-3 py-2.5 text-sm font-normal normal-case tracking-normal text-[#30373d]" /></label>
         <label className="flex-1 text-xs font-semibold uppercase tracking-wide text-[#68737c]">Staff<select value={selectedEmployee} onChange={event => setSelectedEmployee(event.target.value)} className="mt-1.5 block w-full rounded-lg border border-[#dedbd5] bg-white px-3 py-2.5 text-sm font-normal normal-case tracking-normal text-[#30373d]"><option value="">All staff</option>{employees.map(employee => <option key={employee.id} value={employee.id}>{employee.name}{employee.employee_code ? ` · ${employee.employee_code}` : ''}</option>)}</select></label>
-        <button onClick={handleExport} className="self-end flex items-center justify-center gap-2 rounded-lg border border-[#dedbd5] bg-white px-4 py-2.5 text-sm font-medium text-[#434d56] transition-colors hover:bg-[#f7f5f1]"><Download size={15} />Export CSV</button>
+        <button onClick={handleExport} disabled={!canEdit} title={!canEdit ? 'Sign in as an editor to export attendance data.' : undefined} className="self-end flex items-center justify-center gap-2 rounded-lg border border-[#dedbd5] bg-white px-4 py-2.5 text-sm font-medium text-[#434d56] transition-colors hover:bg-[#f7f5f1] disabled:cursor-not-allowed disabled:opacity-45"><Download size={15} />Export CSV</button>
       </div>
       <section className="overflow-hidden rounded-xl border border-[#e5ded4] bg-white">
         <div className="flex items-center justify-between border-b border-[#eee9e1] px-4 py-3 sm:px-5"><h4 className="text-sm font-semibold text-[#36404a]">Monthly attendance · {selectedMonth}</h4><span className="text-xs text-[#7a858d]">{rows.length} staff</span></div>

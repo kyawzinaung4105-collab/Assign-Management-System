@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Users, Tag, CalendarX, Calendar, LayoutGrid, PanelLeft, FileBarChart2, ChevronDown, UserCheck, type LucideIcon } from 'lucide-react';
+import { Users, Tag, CalendarX, Calendar, LayoutGrid, PanelLeft, FileBarChart2, ChevronDown, UserCheck, LockKeyhole, type LucideIcon } from 'lucide-react';
 import { isSupabaseConfigured } from '@/lib/supabase';
 import { useScheduleData } from '@/hooks/useScheduleData';
 import ScheduleGrid from '@/components/ScheduleGrid';
@@ -86,7 +86,7 @@ export default function App() {
         </div>
         <div className="ml-3 flex shrink-0 items-center gap-2">
           {role === 'admin' && <button onClick={() => setShowEditorManager(true)} className="inline-flex rounded-lg border border-white/15 px-2.5 py-2 text-xs font-semibold text-white/90 hover:bg-white/10">Manage editors</button>}
-          {canEdit ? <><span className="hidden max-w-48 truncate text-xs text-white/65 md:inline">{email}</span><button onClick={() => void signOut()} className="rounded-lg bg-white/10 px-3 py-2 text-xs font-semibold text-white hover:bg-white/15">Sign out</button></> : email ? <><span className="hidden max-w-48 truncate text-xs text-white/65 md:inline">View only · {email}</span><button onClick={() => void signOut()} className="rounded-lg bg-white/10 px-3 py-2 text-xs font-semibold text-white hover:bg-white/15">Sign out</button></> : <button onClick={() => setShowAuthDialog(true)} disabled={authLoading} className="rounded-lg bg-[#42536c] px-3 py-2 text-xs font-semibold text-white hover:bg-[#516681] disabled:opacity-50">{authLoading ? 'Loading…' : 'Editor sign in'}</button>}
+          {canEdit ? <><span className="hidden max-w-48 truncate text-xs text-white/65 md:inline">{email}</span><button onClick={() => void signOut()} className="rounded-lg bg-white/10 px-3 py-2 text-xs font-semibold text-white hover:bg-white/15">Sign out</button></> : email ? <><span className="hidden max-w-48 truncate text-xs text-white/65 md:inline">View only · {email}</span><button onClick={() => void signOut()} className="rounded-lg bg-white/10 px-3 py-2 text-xs font-semibold text-white hover:bg-white/15">Sign out</button></> : <button onClick={() => setShowAuthDialog(true)} disabled={authLoading} className="inline-flex items-center gap-2 rounded-xl bg-[#f26f5d] px-4 py-2.5 text-sm font-bold text-white shadow-md shadow-black/20 ring-1 ring-white/25 transition hover:bg-[#ff806e] focus:outline-none focus:ring-2 focus:ring-white disabled:cursor-wait disabled:opacity-60">{!authLoading && <LockKeyhole size={16} strokeWidth={2.5} />}{authLoading ? 'Loading…' : 'Editor Sign in'}</button>}
         </div>
       </header>
 
@@ -145,9 +145,9 @@ export default function App() {
             {tab === 'employees' && <div className="overflow-y-auto"><EmployeesPanel employees={employees} onRefetch={refetch} canEdit={canEdit} /></div>}
             {tab === 'tasks' && <div className="overflow-y-auto"><TaskTypesPanel taskTypes={taskTypes} onRefetch={refetch} canEdit={canEdit} /></div>}
             {tab === 'holidays' && <div className="overflow-y-auto"><HolidaysPanel holidays={holidays} workingWeekendDays={workingWeekendDays} onRefetch={refetch} canEdit={canEdit} /></div>}
-            {tab === 'reports' && <div className="overflow-y-auto"><ReportPanel employees={employees} taskTypes={taskTypes} /></div>}
+            {tab === 'reports' && <div className="overflow-y-auto"><ReportPanel employees={employees} taskTypes={taskTypes} canEdit={canEdit} /></div>}
             {tab === 'frequency' && <TaskFrequencyPanel employees={employees} taskTypes={taskTypes} assignments={assignments} leaveEntries={leaveEntries} />}
-            {tab === 'attendance' && <AttendancePanel employees={employees} leaveEntries={leaveEntries} />}
+            {tab === 'attendance' && <AttendancePanel employees={employees} leaveEntries={leaveEntries} canEdit={canEdit} />}
           </div>
         </main>
       </div>

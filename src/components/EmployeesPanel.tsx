@@ -153,6 +153,7 @@ export default function EmployeesPanel({ employees, onRefetch, canEdit }: Props)
   };
 
   const handleExport = () => {
+    if (!canEdit) return;
     const header = ['Staff Name', 'Staff ID', 'Join Date', 'Leave Date', 'Status', 'Reason'];
     const lines = [header, ...employees.map(employee => [employee.name, employee.employee_code ?? '', formatDate(employee.join_date), formatDate(employee.leave_date), employee.is_active ? 'Active' : 'Inactive', employee.exit_reason ?? ''])].map(row => row.map(csvCell).join(','));
     const blob = new Blob([`${lines.join('\n')}\n`], { type: 'text/csv;charset=utf-8;' });
@@ -162,6 +163,7 @@ export default function EmployeesPanel({ employees, onRefetch, canEdit }: Props)
   };
 
   const handleDownloadTemplate = () => {
+    if (!canEdit) return;
     const headers = ['Staff Name', 'Staff ID', 'Join Date', 'Leave Date', 'Status', 'Reason'];
     const blob = new Blob([`${headers.map(csvCell).join(',')}\n`], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
@@ -170,6 +172,7 @@ export default function EmployeesPanel({ employees, onRefetch, canEdit }: Props)
   };
 
   const handleImport = async (event: ChangeEvent<HTMLInputElement>) => {
+    if (!canEdit) { event.target.value = ''; return; }
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;

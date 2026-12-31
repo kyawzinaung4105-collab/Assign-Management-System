@@ -4,9 +4,9 @@ import { supabase } from '@/lib/supabase';
 import type { DailyAssignment, Employee, TaskType } from '@/types';
 import { addDays, getWeekStart, toDateStr } from '@/utils/dateUtils';
 
-interface Props { employees: Employee[]; taskTypes: TaskType[] }
+interface Props { employees: Employee[]; taskTypes: TaskType[]; canEdit: boolean }
 
-export default function ReportPanel({ employees, taskTypes }: Props) {
+export default function ReportPanel({ employees, taskTypes, canEdit }: Props) {
   const [from, setFrom] = useState(toDateStr(getWeekStart(new Date())));
   const [to, setTo] = useState(toDateStr(addDays(getWeekStart(new Date()), 6)));
   const [rows, setRows] = useState<DailyAssignment[]>([]);
@@ -26,6 +26,7 @@ export default function ReportPanel({ employees, taskTypes }: Props) {
   };
 
   const exportCsv = () => {
+    if (!canEdit) return;
     const header = ['Date', 'Day', 'Staff', 'Call type', 'Assignment'];
     const csvRows = rows.map(row => {
       const date = new Date(row.date + 'T00:00:00');
@@ -52,7 +53,7 @@ export default function ReportPanel({ employees, taskTypes }: Props) {
       </section>
 
       <section className="bg-[#fffdfa] border border-[#e5ded4] rounded-2xl overflow-hidden shadow-[0_12px_35px_rgba(62,47,33,0.05)]">
-        <div className="flex items-center justify-between border-b border-[#eee8df] px-5 py-4"><div className="flex items-center gap-2"><FileText size={16} className="text-[#e56f61]" /><div><h3 className="text-sm font-semibold text-[#343b40]">Report preview</h3><p className="text-sm text-[#5f6b73]">{rows.length} assignments in selected range</p></div></div><button onClick={exportCsv} disabled={rows.length === 0} className="flex items-center gap-2 rounded-lg border border-[#ded7ce] px-3 py-2 text-sm font-semibold text-[#555d62] hover:bg-[#f7f3ee] disabled:cursor-not-allowed disabled:opacity-40"><Download size={13} />Download CSV</button></div>
+        <div className="flex items-center justify-between border-b border-[#eee8df] px-5 py-4"><div className="flex items-center gap-2"><FileText size={16} className="text-[#e56f61]" /><div><h3 className="text-sm font-semibold text-[#343b40]">Report preview</h3><p className="text-sm text-[#5f6b73]">{rows.length} assignments in selected range</p></div></div><button onClick={exportCsv} disabled={!canEdit || rows.length === 0} title={!canEdit ? 'Sign in as an editor to export this report.' : undefined} className="flex items-center gap-2 rounded-lg border border-[#ded7ce] px-3 py-2 text-sm font-semibold text-[#555d62] hover:bg-[#f7f3ee] disabled:cursor-not-allowed disabled:opacity-40"><Download size={13} />Download CSV</button></div>
         {rows.length === 0 ? <div className="py-16 text-center text-[#5f6b73]"><FileText size={30} className="mx-auto mb-2 text-[#c9c0b5]" /><p className="text-sm">Choose a date range and preview the saved assignments.</p></div> : <div className="overflow-x-auto"><table className="w-full min-w-[620px] border-collapse"><thead><tr className="border-b border-[#eee8df] text-left">{['Date', 'Staff', 'Call type', 'Assignment'].map(label => <th key={label} className="px-5 py-3 text-sm font-bold uppercase tracking-[0.16em] text-[#5a6670]">{label}</th>)}</tr></thead><tbody>{rows.map(row => <tr key={row.id} className="border-b border-[#f0ebe4] last:border-0 hover:bg-[#fff9f5]"><td className="px-5 py-3 text-sm text-[#6e7474]">{new Date(row.date + 'T00:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' })}</td><td className="px-5 py-3 text-sm font-semibold text-[#30373d]">{employeeMap.get(row.employee_id)?.name ?? 'Unknown'}</td><td className="px-5 py-3 text-sm text-[#555d62]">{taskMap.get(row.task_type_id)?.name ?? 'Unknown'}</td><td className="px-5 py-3"><span className={`rounded-md px-2 py-1 text-sm font-bold ${row.is_manual ? 'bg-[#fff1d7] text-[#a56c19]' : 'bg-[#e9f5ef] text-[#3f8562]'}`}>{row.is_manual ? 'Manual' : 'Auto'}</span></td></tr>)}</tbody></table></div>}
       </section>
     </div>

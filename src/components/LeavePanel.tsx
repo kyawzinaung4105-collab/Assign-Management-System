@@ -106,6 +106,7 @@ export default function LeavePanel({ employees, leaveEntries, holidays, workingW
   };
 
   const handleExport = () => {
+    if (!canEdit) return;
     const rows = [...groups].sort((a, b) => a.from.localeCompare(b.from));
     const csvCell = (value: string | number) => `"${String(value).replace(/"/g, '""')}"`;
     const header = ['Staff ID', 'Staff Name', 'Type', 'Leave Category', 'Start Date', 'End Date', 'Duration', 'Half Day', 'Days'];
